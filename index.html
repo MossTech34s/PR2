@@ -167,6 +167,7 @@
   summary::after { content:''; flex:none; width:9px; height:9px; margin:-5px 6px 0 4px; border:solid var(--accent); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); transition:transform .4s var(--spring), margin .3s; } details[open] > summary::after { transform:rotate(225deg); margin-top:5px; } summary > span:first-child { flex:1; }
   details p { padding:0 2px 4px; }
   .items .num { align-self:start; } .two .bars { align-content:start; } .bars + .bars { margin-top:9px; }
+  .jump { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; } .jump .soft { min-width:48px; padding:0 12px; font-variant-numeric:tabular-nums; }
   #kept { margin:12px 0 0; text-align:center; color:var(--muted); font-size:.93rem; } #kept[hidden] { display:none; } #clear { min-height:36px; padding:0 12px; background:none; color:var(--accent); font-size:.93rem; font-weight:600; text-decoration:underline; }
   .nb { white-space:nowrap; } .paper, .items b, #desk p { text-wrap:pretty; }
   .num { flex:none; padding:2px 11px; border-radius:12px; color:var(--accent); background:#700e2314; font-size:.93rem; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; } .num.ok { color:#4c3a06; background:#f7e3a4; }
@@ -1026,21 +1027,26 @@
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   const shown = d => d.open < today() ? d.open : today();
   const nextNote = d => d.open > today() ? el('p', { className: 'dim', textContent: 'รอบวันนี้ปิดแล้ว เรื่องที่ส่งตั้งแต่ตอนนี้จะอยู่ในรายงานวันที่ ' + Number(d.open.slice(8)) + ' ' + monthName(d.open.slice(0, 7)) }) : null;
-  // ตัวกรองวันที่ เดือน ปี แยกช่อง: at/list เป็น 'ปี-เดือน' และ days เป็นรายการวันของเดือนที่เลือก
-  function when(at, list, days, day, moved, picked) {
-    const [y, m] = at.split('-'), years = [...new Set(list.map(v => v.slice(0, 4)))], near = (yy, mm) => { const own = list.filter(v => v.slice(0, 4) === yy); return own.includes(yy + '-' + mm) ? yy + '-' + mm : own[0]; };
-    return el('div', { className: 'when' }, pick('วันที่', days, String(day), v => picked(Number(v))),
-      pick('เดือน', list.filter(v => v.slice(0, 4) === y).map(v => [v.slice(5), MONTHS[v.slice(5) - 1]]).reverse(), m, v => moved(y + '-' + v)),
-      pick('ปี', years.map(v => [v, String(Number(v) + 543)]), y, v => moved(near(v, m))));
+  // ตัวกรองวันที่ เดือน ปี แยกช่อง: เลือกได้ทุกวัน ทุกเดือน และปีล่วงหน้าอีก 4 ปี
+  const two2 = n => String(n).padStart(2, '0'), fullDays = at => new Date(at.slice(0, 4), at.slice(5, 7), 0).getDate();
+  function when(at, known, all, day, moved, picked) {
+    const [y, m] = at.split('-'), now = Number(today().slice(0, 4)), first = Math.min(now, Number(y), ...known.map(v => Number(v.slice(0, 4)))), last = Math.max(now + 4, Number(y));
+    return el('div', { className: 'when' }, pick('วันที่', [...(all ? [['0', 'ทั้งเดือน']] : []), ...Array.from({ length: fullDays(at) }, (_, i) => [String(i + 1), 'วันที่ ' + (i + 1)])], String(day), v => picked(Number(v))),
+      pick('เดือน', MONTHS.map((t, i) => [two2(i + 1), t]), m, v => moved(y + '-' + v)),
+      pick('ปี', Array.from({ length: last - first + 1 }, (_, i) => [String(first + i), String(first + i + 543)]), y, v => moved(v + '-' + m)));
   }
-  // รายการ/รายงาน: เลือกได้เฉพาะวันที่มีเรื่อง และวันที่กำลังรับ
-  function roundPick(d, change) {
-    const at = d.round.slice(0, 7), all = d.rounds.map(r => r.day), months = [...new Set(all.map(v => v.slice(0, 7)))].sort().reverse();
-    return when(at, months, all.filter(v => v.slice(0, 7) === at).sort().map(v => [String(Number(v.slice(8))), 'วันที่ ' + Number(v.slice(8))]), Number(d.round.slice(8)), v => change(all.filter(x => x.slice(0, 7) === v).sort().pop()), n => change(at + '-' + String(n).padStart(2, '0')));
+  // รายการ/รายงาน: วันที่ไม่มีเรื่องแสดงหน้าว่างได้เลย ไม่ต้องถามเซิร์ฟเวอร์
+  function roundPick(d, change, draw) {
+    const at = d.round.slice(0, 7), n0 = Number(d.round.slice(8)), open = v => d.rounds.some(r => r.day === v) ? change(v) : draw({ ...d, round: v, items: [], parts: [] });
+    return when(at, d.rounds.map(r => r.day), false, n0, v => open(v + '-' + two2(Math.min(n0, fullDays(v)))), n => open(at + '-' + two2(n)));
   }
-  // สถิติ/หน่วยที่ยังไม่ส่ง: ทุกเดือนตั้งแต่เดือนแรกที่มีข้อมูล
-  function monthsOf(d) { const out = [], first = [...d.months, d.month].sort()[0]; let [y, m] = d.open.split('-').map(Number); for (let i = 0; i < 240; i++) { const v = y + '-' + String(m).padStart(2, '0'); out.push(v); if (v <= first) break; if (!--m) { m = 12; y--; } } return out; }
-  const datePick = (d, day, all, moved, picked) => when(d.month, monthsOf(d), [...(all ? [['0', 'ทั้งเดือน']] : []), ...Array.from({ length: lastDay(d) }, (_, i) => [String(i + 1), 'วันที่ ' + (i + 1)])], day, moved, picked);
+  // วันที่เลือกไม่มีเรื่อง: บอกวันที่มีเรื่องในเดือนนั้นให้กดไปได้
+  function emptyDay(d, change) {
+    const at = d.round.slice(0, 7), days = d.rounds.map(r => r.day).filter(v => v.slice(0, 7) === at && v !== d.round).sort();
+    return el('div', { className: 'wait' }, el('p', { textContent: d.round > d.open ? 'ยังไม่ถึงวันที่นี้' : (d.round === d.open ? 'ยังไม่มีเรื่องในวันที่ ' : 'ไม่มีเรื่องในวันที่ ') + Number(d.round.slice(8)) + ' ' + monthName(at) }),
+      days.length ? el('p', { className: 'dim', textContent: 'วันที่มีเรื่องในเดือนนี้' }) : null, days.length ? el('div', { className: 'jump' }, ...days.map(v => el('button', { type: 'button', className: 'soft', textContent: Number(v.slice(8)), onclick: () => change(v) }))) : null);
+  }
+  const datePick = (d, day, all, moved, picked) => when(d.month, d.months, all, day, moved, picked);
   // บัญชีระดับ ภ.จว. เห็นเฉพาะจังหวัดตัวเอง
   const provs = () => me && me.prov ? [me.prov] : Object.keys(UNITS), orders = () => me && me.prov ? [me.prov] : [REGION_PAGE, ...Object.keys(UNITS)];
   const unitsOf = p => [...UNITS[p].map(u => 'สภ.' + u), ...HQ_UNITS.map(u => unitText([0, p, u]))];
@@ -1052,8 +1058,8 @@
   function showList(round) { load('รายการ', api('adminRound', me.token, round || ''), drawList); }
   function drawList(d) {
     const groups = [...orders(), ''].map(p => [p, d.items.filter(x => p ? x.province === p : !orders().includes(x.province))]).filter(g => g[1].length);
-    sheet('รายการ ' + d.items.length + ' เรื่อง', [roundPick(d, showList)], d.round === d.open ? nextNote(d) : null,
-      ...(groups.length ? groups.flatMap(([p, list]) => [el('h3', { className: 'prov' }, el('span', { textContent: groupName(p) }), num(list.length + ' เรื่อง')), el('ul', { className: 'items' }, ...list.map(x => itemRow(d, x)))]) : [el('p', { className: 'wait', textContent: 'ยังไม่มีเรื่องในวันนี้' })]));
+    sheet('รายการ ' + d.items.length + ' เรื่อง', [roundPick(d, showList, drawList)], d.round === d.open ? nextNote(d) : null,
+      ...(groups.length ? groups.flatMap(([p, list]) => [el('h3', { className: 'prov' }, el('span', { textContent: groupName(p) }), num(list.length + ' เรื่อง')), el('ul', { className: 'items' }, ...list.map(x => itemRow(d, x)))]) : [emptyDay(d, showList)]));
   }
   function itemRow(d, x) {
     const edit = el('button', { type: 'button', title: 'แก้ไข', onclick: () => editItem(d, x) }, icon('edit')), bin = el('button', { type: 'button', title: 'ลบ', onclick: () => dropItem(d, x) }, icon('bin'));
@@ -1088,12 +1094,12 @@
     const old = () => { const t = el('textarea', { value: text }); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.append(t); t.focus(); t.select(); t.setSelectionRange(0, text.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } t.remove(); done(ok); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), old); else old();
   }
-  function showReport(round) {
-    load('รายงานฉบับเต็ม', api('adminRound', me.token, round || ''), d => {
+  function showReport(round) { load('รายงานฉบับเต็ม', api('adminRound', me.token, round || ''), drawReport); }
+  function drawReport(d) {
+      if (!d.items.length) return sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport)], d.round === d.open ? nextNote(d) : null, emptyDay(d, showReport));
       const many = d.parts.length > 1, buttons = cls => d.parts.map((text, i) => copyButton(many ? 'คัดลอกข้อความที่ ' + (i + 1) : 'คัดลอกรายงาน', text, cls));
-      sheet('รายงานฉบับเต็ม', [roundPick(d, showReport), ...(many ? [] : buttons('main top'))], d.round === d.open ? nextNote(d) : null, many ? el('p', { className: 'dim', textContent: 'ข้อความยาวเกินที่ LINE รับได้ จึงแบ่งเป็น ' + d.parts.length + ' ข้อความ' }) : null,
+      sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport), ...(many ? [] : buttons('main top'))], d.round === d.open ? nextNote(d) : null, many ? el('p', { className: 'dim', textContent: 'ข้อความยาวเกินที่ LINE รับได้ จึงแบ่งเป็น ' + d.parts.length + ' ข้อความ' }) : null,
         ...d.parts.flatMap((text, i) => [many ? el('div', { className: 'bar' }, el('h3', { textContent: 'ข้อความที่ ' + (i + 1) }), buttons('main top')[i]) : null, el('div', { className: 'paper' }, ...flow(text))]), el('div', { className: 'dock' }, ...buttons('main')));
-    });
   }
 
   /* สถิติ */
@@ -1102,7 +1108,7 @@
   const count = (rows, key) => rows.reduce((o, r) => { const k = key(r); o[k] = (o[k] || 0) + 1; return o; }, {});
   const unitText = r => !r[2] ? groupName(r[1]) : HQ_UNITS.includes(r[2]) ? r[2].replace(/([^.])$/, '$1 ') + 'ภ.จว.' + r[1] : 'สภ.' + r[2];
   function bars(list, most) { const top = Math.max(1, most || 0, ...list.map(x => x[1])); return el('div', { className: 'bars' }, ...list.map(([name, n], i) => { const b = el('i', { title: name + ' ' + n + ' เรื่อง' }); b.style.width = n / top * 100 + '%'; b.style.animationDelay = i * 35 + 'ms'; return el('div', {}, el('span', { textContent: name }), el('span', {}, b), el('em', { textContent: n })); })); }
-  function showStats(month, day) { load('สถิติ', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawStats(d, Math.min(day || 0, lastDay(d)))); }
+  function showStats(month, day) { load('สถิติ', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawStats(d, Math.min(day || 0, fullDays(d.month)))); }
   function drawStats(d, day) {
     const rows = day ? d.rows.filter(r => r[0] === day) : d.rows, cats = [0, 1, 2].map(i => rows.filter(r => r[3] === i).length), byProv = count(rows, r => r[1]);
     const units = Object.entries(count(rows.filter(r => r[2]), unitText)).sort((a, b) => b[1] - a[1]).slice(0, 10), byDay = count(d.rows, r => r[0]);
@@ -1119,8 +1125,9 @@
   }
 
   /* หน่วยที่ยังไม่ส่ง */
-  function showMissing(month, day) { load('หน่วยที่ยังไม่ส่ง', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawMissing(d, Math.min(day || (d.month === shown(d).slice(0, 7) ? Number(shown(d).slice(8)) : 31), lastDay(d)))); }
+  function showMissing(month, day) { load('หน่วยที่ยังไม่ส่ง', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawMissing(d, Math.min(day || (d.month === shown(d).slice(0, 7) ? Number(shown(d).slice(8)) : 31), fullDays(d.month)))); }
   function drawMissing(d, day) {
+    if (d.month + '-' + two2(day) > d.open) return sheet('หน่วยที่ยังไม่ส่ง', [datePick(d, day, false, m => showMissing(m, day), n => drawMissing(d, n))], el('p', { className: 'wait', textContent: 'ยังไม่ถึงวันที่นี้' }));
     const rows = d.rows.filter(r => r[0] === day), list0 = provs(), none = list0.filter(p => !rows.some(r => r[1] === p));
     const left = list0.map(p => [p, UNITS[p].filter(u => !rows.some(r => r[1] === p && r[2] === u))]), total = list0.reduce((n, p) => n + UNITS[p].length, 0), miss = left.reduce((n, x) => n + x[1].length, 0);
     const date = day + ' ' + monthName(d.month);
