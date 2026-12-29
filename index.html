@@ -167,6 +167,8 @@
   details { border-top:1px solid var(--line); } summary { display:flex; align-items:center; gap:10px; min-height:54px; padding:8px 2px; cursor:pointer; font-weight:600; list-style:none; } summary::-webkit-details-marker { display:none; }
   summary::after { content:''; flex:none; width:9px; height:9px; margin:-5px 6px 0 4px; border:solid var(--accent); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); transition:transform .4s var(--spring), margin .3s; } details[open] > summary::after { transform:rotate(225deg); margin-top:5px; } summary > span:first-child { flex:1; }
   details p { padding:0 2px 4px; }
+  .items .num { align-self:start; } .two .bars { align-content:start; } .bars + .bars { margin-top:9px; }
+  #kept { margin:12px 0 0; text-align:center; color:var(--muted); font-size:.93rem; } #kept[hidden] { display:none; } #clear { min-height:36px; padding:0 12px; background:none; color:var(--accent); font-size:.93rem; font-weight:600; text-decoration:underline; }
   .nb { white-space:nowrap; } .paper, .items b, #desk p { text-wrap:pretty; }
   .num { flex:none; padding:2px 11px; border-radius:12px; color:var(--accent); background:#700e2314; font-size:.93rem; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; } .num.ok { color:#4c3a06; background:#f7e3a4; }
   #desk h3.prov { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:26px 0 4px; padding:10px 12px 10px 16px; border-radius:16px; color:#fff; background:linear-gradient(100deg,#700e23,#520915); box-shadow:inset 4px 0 0 #e6b42e; font-size:1.14rem; overflow:hidden; } #desk .bar + h3.prov { margin-top:6px; } h3.prov .num { color:#520915; background:#f7cf5e; font-weight:600; } h3.prov + .items li:first-child { border-top:0; }
@@ -239,7 +241,7 @@
   @media (min-width:700px) {
     .dock { display:none; } .top { display:inline-block; } details .soft { width:auto; }
     .bar:has(.when) { grid-template-columns:1fr auto auto; } .bar:has(.when) .when { grid-area:1/2; grid-template-columns:140px 160px 112px; } .bar:has(.when):not(:has(.main)) .when { grid-area:1/2/2/4; } .bar:has(.when) .main { grid-area:1/3; }
-    .sheet { padding:28px 30px; } .tiles { grid-template-columns:repeat(4,1fr); } .two, .grid { grid-template-columns:1fr 1fr; }
+    .sheet { padding:28px 30px; } .tiles { grid-template-columns:repeat(4,1fr); } .two, .grid { grid-template-columns:1fr 1fr; } .bars + .bars { margin-top:0; }
   }
   @media (min-width:920px) {
     /* --side = ระยะขอบซ้ายขวาร่วมกันของหัวเว็บ แผนผัง ฟอร์ม และหน้าจัดการ */
@@ -299,6 +301,7 @@
     <div class="f" style="--i:5"><label for="link">ลิงก์</label>
       <input id="link" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://"><p id="dupNote" role="status"></p></div>
     <button id="btn" type="submit"><span>ส่งรายงาน</span></button>
+    <p id="kept" hidden>เรียกคืนข้อความที่พิมพ์ค้างไว้แล้ว <button id="clear" type="button">ล้าง</button></p>
     <p id="status" role="status" aria-live="polite"></p>
   </form>
 </main>
@@ -414,14 +417,39 @@
 
   /* บันทึกเบื้องหลัง: ฟอร์มว่างให้กรอกเรื่องถัดไปทันที แต่จะขึ้น "บันทึกแล้ว" เมื่อเซิร์ฟเวอร์ตอบกลับจริงเท่านั้น */
   let waiting = 0, failed = [], doubles = [], known = null, lastSubmit = 0;
+  /* จำไว้ในเครื่อง: ฉบับร่างที่พิมพ์ค้าง และเรื่องที่กดส่งแล้วแต่ยังไม่ถึงเซิร์ฟเวอร์ */
+  const readKept = (key, empty) => { try { return JSON.parse(localStorage.getItem(key)) || empty; } catch (e) { return empty; } };
+  const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* เก็บไม่ได้ก็ใช้งานต่อได้ */ } };
+  const cats = () => [...document.querySelectorAll('input[name=category]')];
+  function keepDraft() { keep('draft', { province: $('province').value, station: $('station').value, image: $('image').value, cat: cats().findIndex(x => x.checked), title: $('title').value, link: $('link').value, t: Date.now() }); }
+  function keepItem(item) { keep('outbox', [...readKept('outbox', []).filter(x => x.id !== item.id), { v: item.v, id: item.id, force: !!item.force, t: item.t || (item.t = Date.now()) }]); }
+  function dropItemKept(item) { keep('outbox', readKept('outbox', []).filter(x => x.id !== item.id)); }
+  function restoreKept() {
+    const d = readKept('draft', null), fresh = x => Date.now() - x.t < 30 * 864e5;
+    if (d && fresh(d)) {
+      $('province').value = d.province || ''; if ($('province').selectedIndex < 0) $('province').value = '';
+      syncStations(); $('station').value = d.station || ''; if ($('station').selectedIndex < 0) $('station').value = '';
+      $('image').value = d.image === 'ลบ' ? 'ลบ' : 'บวก'; if (cats()[d.cat]) cats()[d.cat].checked = true;
+      $('title').value = d.title || ''; $('link').value = d.link || ''; refresh();
+      if (d.title || d.link) { $('kept').hidden = false; if (d.link) $('link').dispatchEvent(new Event('input')); }
+    }
+    const left = readKept('outbox', []).filter(fresh); keep('outbox', left); left.forEach(item => { item.arrived = true; save(item); });
+  }
+  $('clear').addEventListener('click', () => { clearTimeout(linkTimer); known = null; $('dupNote').textContent = ''; $('title').value = $('link').value = ''; $('kept').hidden = true; keepDraft(); refresh(); $('title').focus(); });
+  ['input', 'change'].forEach(type => $('form').addEventListener(type, keepDraft));
   function save(item) {
-    waiting++; showState();
+    keepItem(item); waiting++; showState();
     google.script.run
       .withSuccessHandler(res => {
         waiting--;
         if (res && res.dup) { item.dup = res.dup; doubles.push(item); showState(); return askDouble(); }
-        item.ok = true; if (item.arrived || calm) celebrate(performance.now()); showState(true); })
-      .withFailureHandler(err => { waiting--; item.why = String(err && err.message || '').replace(/^Error:\s*/, ''); failed.push(item); showState(); })
+        dropItemKept(item); item.ok = true; if (item.arrived || calm) celebrate(performance.now()); showState(true); })
+      .withFailureHandler(err => {
+        waiting--; item.why = String(err && err.message || '').replace(/^Error:\s*/, ''); item.tries = (item.tries || 0) + 1;
+        // ระบบไม่ว่างหรือเน็ตสะดุด: ลองใหม่เอง 2 ครั้ง (รหัสเดิม จึงไม่บันทึกซ้ำ)
+        if (item.tries < 3 && !/^กรุณา|ไม่ถูกต้อง|config\.js ให้|SHEET_URL/.test(item.why)) { waiting++; showState(); return setTimeout(() => { waiting--; save(item); }, item.tries * 2500 + Math.random() * 1500); }
+        item.tries = 0; failed.push(item); showState();
+      })
       .submitReport(item.v.province, item.v.station, item.v.category, item.v.title, item.v.link, item.id, !!item.force);
   }
   // ลิงก์ซ้ำ: ให้ผู้ส่งตัดสินใจก่อน ยังไม่บันทึก
@@ -435,7 +463,7 @@
   function answerDouble(send) {
     const item = doubles.shift();
     $('dupBox').close();
-    if (send) { item.force = true; launch(item); save(item); } else { showState(); if (!waiting && !failed.length) idle(); }
+    if (send) { item.force = true; launch(item); save(item); } else { dropItemKept(item); showState(); if (!waiting && !failed.length) idle(); }
     askDouble();
   }
   $('dupYes').addEventListener('click', () => answerDouble(true));
@@ -469,10 +497,10 @@
     lastSubmit = performance.now();
     const item = { v, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
     show('', '');
-    if (known) { item.dup = known; doubles.push(item); askDouble(); } else { launch(item); save(item); }
+    if (known) { keepItem(item); item.dup = known; doubles.push(item); askDouble(); } else { launch(item); save(item); }
     clearTimeout(linkTimer); known = null; $('dupNote').textContent = '';
-    $('title').value = $('link').value = ''; $('image').value = 'บวก';
-    refresh();
+    $('title').value = $('link').value = ''; $('image').value = 'บวก'; $('kept').hidden = true;
+    refresh(); keepDraft();
   });
 
   /* ---------- เกาะแก้ว ---------- */
@@ -911,7 +939,7 @@
   try { me = JSON.parse(store('sessionStorage', 'me')); } catch (e) { me = null; }
   const VIEWS = [['form', 'ส่งเรื่อง'], ['list', 'รายการ'], ['report', 'รายงานฉบับเต็ม', 1], ['stats', 'สถิติ', 1], ['missing', 'หน่วยที่ยังไม่ส่ง', 1], ['users', 'ผู้ใช้งาน', 2], ['settings', 'ตั้งค่า', 2]];
 
-  const can = v => !v[2] || !!me && (v[2] === 2 ? !!me.owner : me.role === 'admin');
+  const can = v => !v[2] || !!me && (v[2] === 2 ? !!me.owner : me.role === 'admin' || me.role === 'prov' && v[0] !== 'report');
   function paintMenu() {
     const add = (name, text, act, cls, locked) => el('button', { type: 'button', className: cls || '', title: text, onclick: act }, icon(name), el('span', { textContent: text }), locked ? icon('lock', 'lock') : null);
     const items = VIEWS.filter(v => me ? can(v) : v[2] !== 2).map(v => add(v[0], v[1], () => { closeMenu(); go(v[0]); }, v[0] === tab ? 'now' : '', !me && v[0] !== 'form'));
@@ -1019,21 +1047,24 @@
   // สถิติ/หน่วยที่ยังไม่ส่ง: ทุกเดือนตั้งแต่เดือนแรกที่มีข้อมูล
   function monthsOf(d) { const out = [], first = [...d.months, d.month].sort()[0]; let [y, m] = d.open.split('-').map(Number); for (let i = 0; i < 240; i++) { const v = y + '-' + String(m).padStart(2, '0'); out.push(v); if (v <= first) break; if (!--m) { m = 12; y--; } } return out; }
   const datePick = (d, day, all, moved, picked) => when(d.month, monthsOf(d), [...(all ? [['0', 'ทั้งเดือน']] : []), ...Array.from({ length: lastDay(d) }, (_, i) => [String(i + 1), 'วันที่ ' + (i + 1)])], day, moved, picked);
-  const order = [REGION_PAGE, ...Object.keys(UNITS)];
-  const groupName = p => p === REGION_PAGE ? p : order.includes(p) ? 'ภ.จว.' + p : 'ไม่ระบุหน่วยงาน';
+  // บัญชีระดับ ภ.จว. เห็นเฉพาะจังหวัดตัวเอง
+  const provs = () => me && me.prov ? [me.prov] : Object.keys(UNITS), orders = () => me && me.prov ? [me.prov] : [REGION_PAGE, ...Object.keys(UNITS)];
+  const unitsOf = p => [...UNITS[p].map(u => 'สภ.' + u), ...HQ_UNITS.map(u => unitText([0, p, u]))];
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const groupName = p => p === REGION_PAGE ? p : has(UNITS, p) ? 'ภ.จว.' + p : 'ไม่ระบุหน่วยงาน';
   const safeUrl = s => /^https?:\/\//i.test(s) ? s : '#';
 
   /* รายการ: ดู แก้ ลบ */
   function showList(round) { load('รายการ', api('adminRound', me.token, round || ''), drawList); }
   function drawList(d) {
-    const groups = [...order, ''].map(p => [p, d.items.filter(x => p ? x.province === p : !order.includes(x.province))]).filter(g => g[1].length);
+    const groups = [...orders(), ''].map(p => [p, d.items.filter(x => p ? x.province === p : !orders().includes(x.province))]).filter(g => g[1].length);
     sheet('รายการ ' + d.items.length + ' เรื่อง', [roundPick(d, showList)], d.round === d.open ? nextNote(d) : null,
       ...(groups.length ? groups.flatMap(([p, list]) => [el('h3', { className: 'prov' }, el('span', { textContent: groupName(p) }), num(list.length + ' เรื่อง')), el('ul', { className: 'items' }, ...list.map(x => itemRow(d, x)))]) : [el('p', { className: 'wait', textContent: 'ยังไม่มีเรื่องในวันนี้' })]));
   }
   function itemRow(d, x) {
     const edit = el('button', { type: 'button', title: 'แก้ไข', onclick: () => editItem(d, x) }, icon('edit')), bin = el('button', { type: 'button', title: 'ลบ', onclick: () => dropItem(d, x) }, icon('bin'));
     edit.setAttribute('aria-label', 'แก้ไข ' + x.title); bin.setAttribute('aria-label', 'ลบ ' + x.title);
-    return el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: [x.station && x.unit.startsWith('สภ.') ? x.unit.replace(' ภ.จว.' + x.province, '') : x.unit, x.time ? x.time + ' น.' : ''].filter(Boolean).join(' · ') }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: x.category })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })), el('div', { className: 'acts' }, edit, bin));
+    return el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: [x.station && x.unit.startsWith('สภ.') ? x.unit.replace(' ภ.จว.' + x.province, '') : x.unit, x.time ? x.time + ' น.' : ''].filter(Boolean).join(' · ') }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: x.category })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })), x.lock ? el('span', { className: 'num', textContent: 'ส่งแล้ว' }) : el('div', { className: 'acts' }, edit, bin));
   }
   function run(button, text, promise, fail, done) {
     const old = button.textContent; button.disabled = true; button.textContent = text; fail('');
@@ -1041,7 +1072,7 @@
   }
   function editItem(d, x) {
     dialog('แก้ไขเรื่อง', (fail, close) => {
-      const prov = pick('หน่วยงาน', order.map(p => [p, groupName(p)]), x.province, () => fill('')), unit = el('select'), cat = pick('ประเภท', CATEGORIES.map(c => [c, c]), x.category, () => {}), title = el('textarea', { maxLength: 300, value: x.title }), link = el('input', { value: x.link, inputMode: 'url' });
+      const prov = pick('หน่วยงาน', orders().map(p => [p, groupName(p)]), x.province, () => fill('')), unit = el('select'), cat = pick('ประเภท', CATEGORIES.map(c => [c, c]), x.category, () => {}), title = el('textarea', { maxLength: 300, value: x.title }), link = el('input', { value: x.link, inputMode: 'url' });
       const fill = v => { const page = prov.value === REGION_PAGE; unit.replaceChildren(...(page ? [new Option('ไม่ต้องเลือก', '')] : [new Option('เลือก สภ. หรือหน่วย', ''), ...HQ_UNITS.map(u => new Option(u, u)), ...(UNITS[prov.value] || []).map(u => new Option('สภ.' + u, u))])); unit.value = v; unit.disabled = page; };
       fill(x.station);
       const ok = el('button', { type: 'button', className: 'main', textContent: 'บันทึก' });
@@ -1076,7 +1107,7 @@
   const lastDay = d => d.open.slice(0, 7) === d.month ? Number(d.open.slice(8)) : new Date(d.month.slice(0, 4), d.month.slice(5), 0).getDate();
   const count = (rows, key) => rows.reduce((o, r) => { const k = key(r); o[k] = (o[k] || 0) + 1; return o; }, {});
   const unitText = r => !r[2] ? groupName(r[1]) : HQ_UNITS.includes(r[2]) ? r[2].replace(/([^.])$/, '$1 ') + 'ภ.จว.' + r[1] : 'สภ.' + r[2];
-  function bars(list) { const top = Math.max(1, ...list.map(x => x[1])); return el('div', { className: 'bars' }, ...list.map(([name, n], i) => { const b = el('i', { title: name + ' ' + n + ' เรื่อง' }); b.style.width = n / top * 100 + '%'; b.style.animationDelay = i * 35 + 'ms'; return el('div', {}, el('span', { textContent: name }), el('span', {}, b), el('em', { textContent: n })); })); }
+  function bars(list, most) { const top = Math.max(1, most || 0, ...list.map(x => x[1])); return el('div', { className: 'bars' }, ...list.map(([name, n], i) => { const b = el('i', { title: name + ' ' + n + ' เรื่อง' }); b.style.width = n / top * 100 + '%'; b.style.animationDelay = i * 35 + 'ms'; return el('div', {}, el('span', { textContent: name }), el('span', {}, b), el('em', { textContent: n })); })); }
   function showStats(month, day) { load('สถิติ', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawStats(d, Math.min(day || 0, lastDay(d)))); }
   function drawStats(d, day) {
     const rows = day ? d.rows.filter(r => r[0] === day) : d.rows, cats = [0, 1, 2].map(i => rows.filter(r => r[3] === i).length), byProv = count(rows, r => r[1]);
@@ -1088,47 +1119,51 @@
       const say = n => { tip.textContent = 'วันที่ ' + n + ': ' + (byDay[n] || 0) + ' เรื่อง'; }; say(d.month === shown(d).slice(0, 7) ? Number(shown(d).slice(8)) : days[days.length - 1]);
       body.push(el('div', { className: 'line' }, el('h3', { textContent: 'จำนวนเรื่องต่อวัน' }), tip), el('div', { className: 'days' }, ...days.map(n => { const i = el('i'); i.style.height = (byDay[n] || 0) / top * 100 + '%'; const b = el('button', { type: 'button', onmouseenter: () => say(n), onfocus: () => say(n), onclick: () => say(n) }, i); b.setAttribute('aria-label', 'วันที่ ' + n + ' ' + (byDay[n] || 0) + ' เรื่อง'); return b; })), el('div', { className: 'axis' }, ...days.map(n => el('span', { textContent: n === 1 || n % 5 === 0 ? n : '' }))));
     }
-    body.push(el('div', { className: 'two' }, el('div', {}, el('h3', { textContent: 'แยกตาม ภ.จว.' }), bars(order.map(p => [p === REGION_PAGE ? 'เพจ ภ.2' : p, byProv[p] || 0]).sort((a, b) => b[1] - a[1]))), el('div', {}, el('h3', { textContent: 'สภ. / หน่วยที่ส่งมากที่สุด' }), units.length ? bars(units) : el('p', { className: 'dim', textContent: 'ยังไม่มีข้อมูล' }))));
-    sheet('สถิติ', [datePick(d, day, true, m => showStats(m, day), n => drawStats(d, n)), el('button', { type: 'button', className: 'main', textContent: 'ส่งออก', onclick: () => askExport(d, day) })], nextNote(d), ...body);
+    if (me.prov) { const by = count(rows.filter(r => r[2]), unitText); body.push(el('h3', { textContent: 'แยกตาม สภ. / หน่วย' }), ...(() => { const all = unitsOf(me.prov).map(u => [u, by[u] || 0]).sort((a, b) => b[1] - a[1]), half = Math.ceil(all.length / 2), top = all[0][1]; return [el('div', { className: 'two' }, bars(all.slice(0, half), top), bars(all.slice(half), top))]; })()); }
+    else body.push(el('div', { className: 'two' }, el('div', {}, el('h3', { textContent: 'แยกตาม ภ.จว.' }), bars(orders().map(p => [p === REGION_PAGE ? 'เพจ ภ.2' : p, byProv[p] || 0]).sort((a, b) => b[1] - a[1]))), el('div', {}, el('h3', { textContent: 'สภ. / หน่วยที่ส่งมากที่สุด' }), units.length ? bars(units) : el('p', { className: 'dim', textContent: 'ยังไม่มีข้อมูล' }))));
+    sheet(me.prov ? 'สถิติ ภ.จว.' + me.prov : 'สถิติ', [datePick(d, day, true, m => showStats(m, day), n => drawStats(d, n)), el('button', { type: 'button', className: 'main', textContent: 'ส่งออก', onclick: () => askExport(d, day) })], nextNote(d), ...body);
   }
 
   /* หน่วยที่ยังไม่ส่ง */
   function showMissing(month, day) { load('หน่วยที่ยังไม่ส่ง', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawMissing(d, Math.min(day || (d.month === shown(d).slice(0, 7) ? Number(shown(d).slice(8)) : 31), lastDay(d)))); }
   function drawMissing(d, day) {
-    const rows = d.rows.filter(r => r[0] === day), provs = Object.keys(UNITS), none = provs.filter(p => !rows.some(r => r[1] === p));
-    const left = provs.map(p => [p, UNITS[p].filter(u => !rows.some(r => r[1] === p && r[2] === u))]), total = provs.reduce((n, p) => n + UNITS[p].length, 0), miss = left.reduce((n, x) => n + x[1].length, 0);
+    const rows = d.rows.filter(r => r[0] === day), list0 = provs(), none = list0.filter(p => !rows.some(r => r[1] === p));
+    const left = list0.map(p => [p, UNITS[p].filter(u => !rows.some(r => r[1] === p && r[2] === u))]), total = list0.reduce((n, p) => n + UNITS[p].length, 0), miss = left.reduce((n, x) => n + x[1].length, 0);
     const date = day + ' ' + monthName(d.month);
     const part = ([p, list]) => 'ภ.จว.' + p + ' ' + list.length + ' แห่ง\n' + list.map(u => '- สภ.' + u).join('\n'), headline = 'หน่วยที่ยังไม่มีเรื่องส่ง วันที่ ' + date + '\n\n';
     const text = headline + left.filter(x => x[1].length).map(x => '📌' + part(x)).join('\n\n'), button = cls => copyButton('คัดลอกข้อความแจ้งเตือน', text, cls);
     sheet('หน่วยที่ยังไม่ส่ง', [datePick(d, day, false, m => showMissing(m, day), n => drawMissing(d, n)), miss ? button('main top') : null],
-      el('h3', { textContent: none.length ? 'ภ.จว.ที่ยังไม่มีเรื่อง ' + none.length + ' แห่ง' : 'ทุก ภ.จว. ส่งเรื่องแล้ว' }),
-      none.length ? el('ul', { className: 'chips big' }, ...none.map(p => el('li', { textContent: 'ภ.จว.' + p }))) : null,
+      me.prov ? null : el('h3', { textContent: none.length ? 'ภ.จว.ที่ยังไม่มีเรื่อง ' + none.length + ' แห่ง' : 'ทุก ภ.จว. ส่งเรื่องแล้ว' }),
+      none.length && !me.prov ? el('ul', { className: 'chips big' }, ...none.map(p => el('li', { textContent: 'ภ.จว.' + p }))) : null,
       el('h3', { textContent: 'สภ.ที่ยังไม่มีเรื่อง ' + miss + ' จาก ' + total + ' แห่ง' }),
-      ...left.map(x => el('details', {}, el('summary', {}, el('span', { textContent: 'ภ.จว.' + x[0] }), x[1].length ? num(x[1].length + ' จาก ' + UNITS[x[0]].length) : num('ส่งครบ', true)),
-        ...(x[1].length ? [el('ul', { className: 'chips' }, ...x[1].map(u => el('li', { textContent: 'สภ.' + u }))), copyButton('คัดลอกเฉพาะ ภ.จว.' + x[0], headline + '📌' + part(x), 'soft')] : [el('p', { className: 'dim', textContent: 'ส่งครบทุก สภ.' })]))),
+      ...left.map(x => el('details', { open: !!me.prov }, el('summary', {}, el('span', { textContent: 'ภ.จว.' + x[0] }), x[1].length ? num(x[1].length + ' จาก ' + UNITS[x[0]].length) : num('ส่งครบ', true)),
+        ...(x[1].length ? [el('ul', { className: 'chips' }, ...x[1].map(u => el('li', { textContent: 'สภ.' + u }))), ...(me.prov ? [] : [copyButton('คัดลอกเฉพาะ ภ.จว.' + x[0], headline + '📌' + part(x), 'soft')])] : [el('p', { className: 'dim', textContent: 'ส่งครบทุก สภ.' })]))),
       miss ? el('div', { className: 'dock' }, button('main')) : null);
   }
 
   /* ผู้ใช้งาน */
-  const ROLE = { admin: 'รายการ รายงาน และสถิติ', user: 'รายการอย่างเดียว' };
+  const ROLE = { prov: 'ระดับ ภ.จว. (เฉพาะจังหวัดตัวเอง)', admin: 'ระดับ ภ.2 (ทุกเมนู ทุกจังหวัด)', user: 'ภ.2 ดูแลรายการอย่างเดียว' };
+  const ROLE_NOTE = { prov: 'ดู แก้ ลบ สถิติ และส่งออก ของจังหวัดตัวเอง', admin: 'ทำได้ทุกอย่าง ยกเว้นผู้ใช้งานและตั้งค่า', user: 'ดู แก้ ลบรายการของทุกจังหวัด ไม่เห็นรายงานและสถิติ' };
   function showUsers() { load('ผู้ใช้งาน', api('adminUsers', me.token), drawUsers); }
   function drawUsers(list) {
     sheet('ผู้ใช้งาน', [el('button', { type: 'button', className: 'main', textContent: 'เพิ่มผู้ใช้', onclick: () => editUser(null) })], el('ul', { className: 'items' }, ...list.map(u => {
       const edit = el('button', { type: 'button', title: 'แก้ไข', onclick: () => editUser(u) }, icon('edit')); edit.setAttribute('aria-label', 'แก้ไข ' + u.name);
       const bin = u.name === me.name ? null : el('button', { type: 'button', title: 'ลบ', onclick: () => dropUser(u) }, icon('bin')); if (bin) bin.setAttribute('aria-label', 'ลบ ' + u.name);
       const shut = u.off || u.locked, stop = u.name === me.name && !u.locked ? null : el('button', { type: 'button', title: shut ? 'ปลดล็อก' : 'ระงับบัญชี', onclick: () => suspend(u, !shut) }, icon(shut ? 'open' : 'ban')); if (stop) stop.setAttribute('aria-label', stop.title + ' ' + u.name);
-      return el('li', { className: u.off ? 'off' : '' }, el('div', {}, el('b', { textContent: u.name + (u.name === me.name ? ' (คุณ)' : '') }), el('small', { textContent: u.name === me.name ? 'แอดมิน (ทุกเมนู)' : ROLE[u.role] }), shut ? el('span', { className: 'chip', textContent: u.off ? 'ถูกระงับ' : 'ล็อกเพราะใส่รหัสผิด' }) : null), el('div', { className: 'acts' }, stop, edit, bin));
+      return el('li', { className: u.off ? 'off' : '' }, el('div', {}, el('b', { textContent: u.name + (u.name === me.name ? ' (คุณ)' : '') }), el('small', { textContent: u.name === me.name ? 'แอดมิน (ทุกเมนู)' : u.prov ? 'เฉพาะ ภ.จว.' + u.prov : ROLE[u.role] }), shut ? el('span', { className: 'chip', textContent: u.off ? 'ถูกระงับ' : 'ล็อกเพราะใส่รหัสผิด' }) : null), el('div', { className: 'acts' }, stop, edit, bin));
     })));
   }
   function editUser(u) {
     dialog(u ? 'แก้ไข ' + u.name : 'เพิ่มผู้ใช้', (fail, close) => {
-      const name = el('input', { autocapitalize: 'off', autocomplete: 'off', value: u ? u.name : '', disabled: !!u }), pass = el('input', { type: 'password', autocomplete: 'new-password' }), role = pick('สิทธิ์', Object.entries(ROLE), u ? u.role : 'user', () => {});
+      const name = el('input', { autocapitalize: 'off', autocomplete: 'off', value: u ? u.name : '', disabled: !!u }), pass = el('input', { type: 'password', autocomplete: 'new-password' }), role = pick('สิทธิ์', Object.entries(ROLE), u ? u.role : 'prov', v => { area.hidden = v !== 'prov'; tip.textContent = ROLE_NOTE[v]; }), tip = el('p', { className: 'dim', textContent: ROLE_NOTE[u ? u.role : 'prov'] });
+      tip.style.margin = '8px 0 0';
+      const prov = pick('ภ.จว.', [['', 'เลือก ภ.จว.'], ...Object.keys(UNITS).map(p => [p, 'ภ.จว.' + p])], u && u.prov || '', () => {}), area = el('div', { hidden: (u ? u.role : 'prov') !== 'prov' }, ...field('ภ.จว.', prov));
       const ok = el('button', { type: 'button', className: 'main', textContent: 'บันทึก' });
-      ok.onclick = () => run(ok, 'กำลังบันทึก', api('adminSaveUser', me.token, name.value, pass.value, role.value, !u), fail, list => {
+      ok.onclick = () => run(ok, 'กำลังบันทึก', api('adminSaveUser', me.token, name.value, pass.value, role.value, !u, prov.value), fail, list => {
         close();
         if (u && u.name === me.name && pass.value) { setMe(null); go('form'); askLogin('users'); } else drawUsers(list);
       });
-      return [...field('ชื่อผู้ใช้', name), ...field(u ? 'รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)' : 'รหัสผ่าน (อย่างน้อย 6 ตัว)', pass), ...(u && u.name === me.name ? [] : field('สิทธิ์', role)), buttons(ok, 'ยกเลิก', close)];
+      return [...field('ชื่อผู้ใช้', name), ...field(u ? 'รหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)' : 'รหัสผ่าน (อย่างน้อย 6 ตัว)', pass), ...(u && u.name === me.name ? [] : [...field('สิทธิ์', role), tip, area]), buttons(ok, 'ยกเลิก', close)];
     });
   }
   function suspend(u, off) {
@@ -1154,7 +1189,7 @@
   function askExport(d, day) {
     if (inLine()) return exportOutside();
     dialog('ส่งออกสรุป ' + periodText(d, day), (fail, close) => {
-      const name = 'สรุปตำรวจทำความดี ' + d.month + (day ? '-' + String(day).padStart(2, '0') : '');
+      const name = 'สรุปตำรวจทำความดี ' + (me.prov ? me.prov + ' ' : '') + d.month + (day ? '-' + String(day).padStart(2, '0') : '');
       const make = (text, work) => { const b = el('button', { type: 'button', className: 'main', textContent: text }); b.onclick = () => run(b, 'กำลังสร้างไฟล์', work(), fail, blob => { saveFile(blob[0], name + blob[1]); close(); }); return b; };
       const font = pick('ฟอนต์', Object.keys(FONTS).map(f => [f, FONTS[f][1]]), FONT, v => { FONT = v; store('localStorage', 'font', v); });
       return [...field('ฟอนต์', font), el('div', { className: 'stack', style: 'margin-top:14px' },
@@ -1185,7 +1220,7 @@
     x.save(); x.shadowColor = '#52091566'; x.shadowBlur = 26 * K; x.shadowOffsetY = 8 * K; round(40, 40, 1160, 150, 34); x.fillStyle = grad(40, 40, 1200, 190, ['#520915', '#861a2d', '#430711']); x.fill(); x.restore();
     x.strokeStyle = gold(40, 1200); x.lineWidth = 4; x.stroke();
     const logo = $('logo'), lh = 116, lw = lh * (logo.naturalWidth / logo.naturalHeight || 1.15); x.drawImage(logo, 70, 57, lw, lh);
-    text('รายงานตำรวจทำความดี', 70 + lw + 26, 106, BOLD, '#fff'); text('ตำรวจภูธรภาค 2', 70 + lw + 26, 150, BOLD, '#f7cf5e');
+    text('รายงานตำรวจทำความดี', 70 + lw + 26, 106, BOLD, '#fff'); text(me.prov ? 'ภ.จว.' + me.prov : 'ตำรวจภูธรภาค 2', 70 + lw + 26, 150, BOLD, '#f7cf5e');
     text('สรุปสถิติ', 1164, 106, BOLD, '#fff', 'right'); text(day ? day + ' ' + monthName(d.month) : monthName(d.month), 1164, 150, BOLD, '#f7cf5e', 'right');
 
     // ตัวเลขหลัก
@@ -1209,17 +1244,23 @@
     }
     const barList = (px, py, pw, list, label) => { const top = Math.max(1, ...list.map(v => v[1])); list.forEach(([t, v], i) => { const ry = py + i * 47; text(t, px, ry + 24, TEXT, INK, 'left', label - 12); const bw = (pw - label - 56) * v / top; if (bw > 0) { x.fillStyle = RED; round(px + label, ry + 1, Math.max(8, bw), 23, 4); x.fill(); } text(v, px + pw, ry + 24, BOLD, INK, 'right'); }); };
     const byProv = count(rows, r => r[1]), units = Object.entries(count(rows.filter(r => r[2]), unitText)).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    panel(40, y, 565, 560, 'แยกตาม ภ.จว.'); barList(68, y + 76, 509, order.map(p => [p === REGION_PAGE ? 'เพจ ภ.2' : p, byProv[p] || 0]).sort((a, b) => b[1] - a[1]), 150);
-    panel(635, y, 565, 560, 'สภ. / หน่วยที่ส่งมากที่สุด'); if (units.length) barList(663, y + 76, 509, units, 250); else text('ยังไม่มีข้อมูล', 663, y + 96, TEXT, DIM);
+    const own = me.prov ? (by => unitsOf(me.prov).map(u => [u, by[u] || 0]))(count(rows.filter(r => r[2]), unitText)) : [], quiet = own.filter(v => !v[1] && v[0].startsWith('สภ.')).map(v => v[0]);
+    if (me.prov) {
+      panel(40, y, 565, 560, 'สภ. / หน่วยที่ส่งมากที่สุด'); if (units.length) barList(68, y + 76, 509, units, 250); else text('ยังไม่มีข้อมูล', 68, y + 100, TEXT, DIM);
+      panel(635, y, 565, 560, 'สภ.ที่ยังไม่มีเรื่อง ' + quiet.length + ' แห่ง'); (quiet.length > 20 ? [...quiet.slice(0, 19), 'และอีก ' + (quiet.length - 19) + ' แห่ง'] : quiet.length ? quiet : ['ส่งครบทุก สภ.']).forEach((t, i) => text(t, 663 + (i > 9 ? 262 : 0), y + 100 + i % 10 * 47, TEXT, INK, 'left', 250));
+    } else {
+      panel(40, y, 565, 560, 'แยกตาม ภ.จว.'); barList(68, y + 76, 509, orders().map(p => [p === REGION_PAGE ? 'เพจ ภ.2' : p, byProv[p] || 0]).sort((a, b) => b[1] - a[1]), 150);
+      panel(635, y, 565, 560, 'สภ. / หน่วยที่ส่งมากที่สุด'); if (units.length) barList(663, y + 76, 509, units, 250); else text('ยังไม่มีข้อมูล', 663, y + 96, TEXT, DIM);
+    }
     y += 584;
 
     // ความครอบคลุม
-    const provs = Object.keys(UNITS), none = provs.filter(p => !byProv[p]), total = provs.reduce((a, p) => a + UNITS[p].length, 0), sent = provs.reduce((a, p) => a + UNITS[p].filter(u => rows.some(r => r[1] === p && r[2] === u)).length, 0);
+    const all = provs(), none = me.prov ? [] : all.filter(p => !byProv[p]), total = all.reduce((a, p) => a + UNITS[p].length, 0), sent = all.reduce((a, p) => a + UNITS[p].filter(u => rows.some(r => r[1] === p && r[2] === u)).length, 0);
     panel(40, y, 1160, 178, 'ความครอบคลุม');
     text('สภ.ที่ส่งแล้ว ' + sent + ' จาก ' + total + ' แห่ง', 68, y + 94, BOLD, INK); x.fillStyle = '#f0e2c4'; round(450, y + 72, 722, 22, 11); x.fill(); if (sent) { x.fillStyle = gold(450, 1172); round(450, y + 72, Math.max(22, 722 * sent / total), 22, 11); x.fill(); }
-    text(none.length ? 'ภ.จว.ที่ยังไม่มีเรื่อง: ' + none.join(', ') : 'ทุก ภ.จว. มีเรื่องส่งแล้ว', 68, y + 142, TEXT, none.length ? INK : DIM, 'left', 1104);
+    const cover = none.length ? 'ภ.จว.ที่ยังไม่มีเรื่อง: ' + none.join(', ') : me.prov ? (quiet.length ? 'ยังไม่มีเรื่อง ' + quiet.length + ' แห่ง' : 'ส่งครบทุก สภ.') : 'ทุก ภ.จว. มีเรื่องส่งแล้ว'; text(cover, 68, y + 142, TEXT, none.length ? INK : DIM, 'left', 1104);
     const made = 'จัดทำเมื่อ ' + $('day').textContent + ' เวลา ' + $('time').textContent.replace(/:\d\d น/, ' น'); text(made, 620, 1728, TEXT, DIM, 'center');
-    c.rows = rows; c.none = none; c.sent = sent; c.total = total; c.made = made; c.top = units; return c;
+    c.rows = rows; c.cover = cover; c.quiet = quiet; c.sent = sent; c.total = total; c.made = made; c.top = units; return c;
   }
 
   // ไฟล์ PDF หน้าเดียวจากภาพ
@@ -1244,18 +1285,22 @@
     const image = (id, w, h, alt) => '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + Math.round(w * 12700) + '" cy="' + Math.round(h * 12700) + '"/><wp:docPr id="' + id + '" name="image' + id + '" descr="' + alt + '"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="' + id + '" name="image' + id + '.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="i' + id + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + Math.round(w * 12700) + '" cy="' + Math.round(h * 12700) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
     const edge = (side, color, size) => '<w:' + side + ' w:val="single" w:sz="' + size + '" w:space="0" w:color="' + color + '"/>', under = edge('bottom', 'ECD9A8', 4), gold = edge('bottom', 'E6B42E', 18), space = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="140" w:lineRule="exact"/></w:pPr></w:p>';
     const logo = $('logo'), lw = 52 * (logo.naturalWidth / logo.naturalHeight || 1.15), dark = { fill: '700E23', line: gold }, title = day ? day + ' ' + monthName(d.month) : monthName(d.month);
-    const head = table([1400, 5640, 4000], tr(cell(1400, par(image(1, lw, 52, 'ตราตำรวจภูธรภาค 2'), 'center'), dark) + cell(5640, par(run('รายงานตำรวจทำความดี', 'FFFFFF', 1)) + par(run('ตำรวจภูธรภาค 2', 'F7CF5E', 1)), dark) + cell(4000, par(run('สรุปสถิติ', 'FFFFFF'), 'right') + par(run(title, 'F7CF5E', 1), 'right'), dark)));
+    const head = table([1400, 5640, 4000], tr(cell(1400, par(image(1, lw, 52, 'ตราตำรวจภูธรภาค 2'), 'center'), dark) + cell(5640, par(run('รายงานตำรวจทำความดี', 'FFFFFF', 1)) + par(run(me.prov ? 'ภ.จว.' + me.prov : 'ตำรวจภูธรภาค 2', 'F7CF5E', 1)), dark) + cell(4000, par(run('สรุปสถิติ', 'FFFFFF'), 'right') + par(run(title, 'F7CF5E', 1), 'right'), dark)));
     const sums = [['ทั้งหมด', rows.length], ...['ช่วยเหลือประชาชน', 'การปฏิบัติงานของตำรวจ', 'ด้านลบ'].map((t, i) => [t, rows.filter(r => r[3] === i).length])];
     const kpi = table([2500, 2800, 3240, 2500], tr(sums.map(([t, n], i) => cell([2500, 2800, 3240, 2500][i], par(run(n.toLocaleString(), '700E23', 1), 'center') + par(run(t, '74404A'), 'center'), { fill: 'FFF9EA', line: edge('top', 'E6B42E', 12) + under })).join('')));
     const W = [1900, 850, 1960, 2560, 870, 140, 2060, 700], hd = { fill: '861A2D' }, ln = { line: under }, tot = { fill: 'FBEFC9', line: under };
-    const body = [tr(['หน่วยงาน', 'ทั้งหมด', 'ช่วยเหลือประชาชน', 'การปฏิบัติงานของตำรวจ', 'ด้านลบ', '', 'ส่งมากที่สุด', 'เรื่อง'].map((t, i) => cell(W[i], par(run(t, 'FFFFFF', 1), i && i < 5 || i === 7 ? 'right' : ''), i === 5 ? null : hd)).join(''))];
-    for (let i = 0; i <= order.length; i++) {
-      const last = i === order.length, p = order[i], mine = last ? rows : rows.filter(r => r[1] === p), u = c.top[i], look = last ? tot : ln, num = v => par(run(v.toLocaleString(), last ? '700E23' : '', last), 'right');
-      body.push(tr(cell(W[0], par(run(last ? 'รวม' : p === REGION_PAGE ? 'เพจ ภ.2' : 'ภ.จว.' + p, last ? '700E23' : '', last)), look) + cell(W[1], num(mine.length), look) + [0, 1, 2].map(k => cell(W[2 + k], num(mine.filter(r => r[3] === k).length), look)).join('') + cell(W[5], par('')) + cell(W[6], par(u ? run(u[0]) : ''), u ? ln : null) + cell(W[7], par(u ? run(u[1].toLocaleString()) : '', 'right'), u ? ln : null)));
+    const body = [tr(['หน่วยงาน', 'ทั้งหมด', 'ช่วยเหลือประชาชน', 'การปฏิบัติงานของตำรวจ', 'ด้านลบ', '', me.prov ? 'ยังไม่มีเรื่อง' : 'ส่งมากที่สุด', me.prov ? '' : 'เรื่อง'].map((t, i) => cell(W[i], par(run(t, 'FFFFFF', 1), i && i < 5 || i === 7 ? 'right' : ''), i === 5 ? null : hd)).join(''))];
+    // แถวของตาราง: [ชื่อ, เรื่องของแถวนั้น] บัญชี ภ.จว. แยกตาม สภ. บัญชีส่วนกลางแยกตาม ภ.จว.
+    const top = c.top.slice(0, 9).map(v => v[0]), rest = me.prov ? rows.filter(r => !top.includes(unitText(r))) : [], right = !me.prov ? c.top : c.quiet.length > 11 ? [...c.quiet.slice(0, 10), 'และอีก ' + (c.quiet.length - 10) + ' แห่ง'].map(t => [t, '']) : (c.quiet.length ? c.quiet : ['ส่งครบทุก สภ.']).map(t => [t, '']);
+    const lines = me.prov ? [...top.map(t => [t, rows.filter(r => unitText(r) === t)]), ...(rest.length ? [['หน่วยอื่น', rest]] : [])] : orders().map(p => [p === REGION_PAGE ? 'เพจ ภ.2' : 'ภ.จว.' + p, rows.filter(r => r[1] === p)]);
+    while (me.prov && lines.length < Math.min(10, right.length - 1)) lines.push(['', []]);
+    for (let i = 0; i <= lines.length; i++) {
+      const last = i === lines.length, mine = last ? rows : lines[i][1], blank = !last && !lines[i][0], u = right[i], look = last ? tot : ln, num = v => par(run(blank ? '' : v.toLocaleString(), last ? '700E23' : '', last), 'right');
+      body.push(tr(cell(W[0], par(run(last ? 'รวม' : lines[i][0], last ? '700E23' : '', last)), look) + cell(W[1], num(mine.length), look) + [0, 1, 2].map(k => cell(W[2 + k], num(mine.filter(r => r[3] === k).length), look)).join('') + cell(W[5], par('')) + cell(W[6], par(u ? run(u[0]) : ''), u ? ln : null) + cell(W[7], par(u ? run(u[1].toLocaleString()) : '', 'right'), u ? ln : null)));
     }
     const chart = c.daily ? par(image(2, 550, 550 * c.daily[3] / c.daily[2], 'กราฟจำนวนเรื่องต่อวัน'), 'center') : '';
     const doc = X + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>' + head + space + kpi + space + chart + (chart ? space : '') + table(W, body.join('')) +
-      par(run('สภ.ที่ส่งแล้ว ' + c.sent + ' จาก ' + c.total + ' แห่ง', '700E23', 1), '', 140) + par(run(c.none.length ? 'ภ.จว.ที่ยังไม่มีเรื่อง: ' + c.none.join(', ') : 'ทุก ภ.จว. มีเรื่องส่งแล้ว')) + par(run(c.made, '74404A'), 'center', 140) +
+      par(run('สภ.ที่ส่งแล้ว ' + c.sent + ' จาก ' + c.total + ' แห่ง', '700E23', 1), '', 140) + par(run(c.cover)) + par(run(c.made, '74404A'), 'center', 140) +
       '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="500" w:right="433" w:bottom="400" w:left="433" w:header="200" w:footer="200" w:gutter="0"/></w:sectPr></w:body></w:document>';
     const styles = X + '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="' + FONT + '" w:hAnsi="' + FONT + '" w:eastAsia="' + FONT + '" w:cs="' + FONT + '"/><w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="en-US" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>';
     const rt = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/', pr = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">', ct = 'application/vnd.openxmlformats-officedocument.wordprocessingml.';
@@ -1273,11 +1318,12 @@
     const S = (ref, v, st) => '<c r="' + ref + '" s="' + (st || 0) + '" t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>', N = (ref, v, st) => '<c r="' + ref + '" s="' + (st || 0) + '"><v>' + v + '</v></c>', F = (ref, f, v, st) => '<c r="' + ref + '" s="' + (st || 0) + '"><f>' + esc(f) + '</f><v>' + v + '</v></c>';
     const cells = {}, put = (r, x) => { (cells[r] = cells[r] || []).push(x); }, end = Math.max(2, list.length + 1), R = c => "'รายการ'!$" + c + '$2:$' + c + '$' + end;
     const provName = p => p === REGION_PAGE ? p : 'ภ.จว.' + p, uName = r => r[2] ? unitText([0, r[1], r[2]]) : '';
-    put(1, S('A1', 'รายงานตำรวจทำความดี ตำรวจภูธรภาค 2', 1)); 'BCDEFGHIJK'.split('').forEach(c => put(1, S(c + '1', '', 1)));
+    put(1, S('A1', 'รายงานตำรวจทำความดี ' + (me.prov ? 'ภ.จว.' + me.prov : 'ตำรวจภูธรภาค 2'), 1)); 'BCDEFGHIJK'.split('').forEach(c => put(1, S(c + '1', '', 1)));
     put(2, S('A2', 'สรุปสถิติ ' + periodText(d, day), 2)); 'BCDEFGHIJK'.split('').forEach(c => put(2, S(c + '2', '', 2)));
     ['หน่วยงาน', 'ทั้งหมด', ...CATEGORIES].forEach((t, i) => put(4, S('ABCDE'[i] + '4', t, i ? 11 : 3)));
-    order.forEach((p, i) => { const r = 5 + i; put(r, S('A' + r, provName(p), 4)); put(r, F('B' + r, 'COUNTIF(' + R('C') + ',A' + r + ')', list.filter(z => z[1] === p).length, 5)); CATEGORIES.forEach((c, k) => put(r, F('CDE'[k] + r, 'COUNTIFS(' + R('C') + ',$A' + r + ',' + R('E') + ',' + 'CDE'[k] + '$4)', list.filter(z => z[1] === p && z[3] === c).length, 5))); });
-    const sum = 5 + order.length; put(sum, S('A' + sum, 'รวม', 6)); 'BCDE'.split('').forEach((c, k) => put(sum, F(c + sum, 'SUM(' + c + '5:' + c + (sum - 1) + ')', k ? list.filter(z => z[3] === CATEGORIES[k - 1]).length : list.length, 7)));
+    const byRow = me.prov ? unitsOf(me.prov) : orders().map(provName), keyCol = me.prov ? 'D' : 'C', keyOf = z => me.prov ? uName(z) : provName(z[1]);
+    byRow.forEach((p, i) => { const r = 5 + i; put(r, S('A' + r, p, 4)); put(r, F('B' + r, 'COUNTIF(' + R(keyCol) + ',A' + r + ')', list.filter(z => keyOf(z) === p).length, 5)); CATEGORIES.forEach((c, k) => put(r, F('CDE'[k] + r, 'COUNTIFS(' + R(keyCol) + ',$A' + r + ',' + R('E') + ',' + 'CDE'[k] + '$4)', list.filter(z => keyOf(z) === p && z[3] === c).length, 5))); });
+    const sum = 5 + byRow.length; put(sum, S('A' + sum, 'รวม', 6)); 'BCDE'.split('').forEach((c, k) => put(sum, F(c + sum, 'SUM(' + c + '5:' + c + (sum - 1) + ')', k ? list.filter(z => z[3] === CATEGORIES[k - 1]).length : list.length, 7)));
     ['วันที่', 'จำนวนเรื่อง'].forEach((t, i) => put(4, S('GH'[i] + '4', t, i ? 11 : 3)));
     const serial = n => Math.round(Date.UTC(d.month.slice(0, 4), d.month.slice(5) - 1, n) / 864e5) + 25569;
     (day ? [day] : Array.from({ length: lastDay(d) }, (_, i) => i + 1)).forEach((n, i) => { const r = 5 + i; put(r, N('G' + r, serial(n), 8)); put(r, F('H' + r, 'COUNTIF(' + R('A') + ',G' + r + ')', list.filter(z => z[0] === n).length, 5)); });
@@ -1363,7 +1409,7 @@
 
   new ResizeObserver(() => { if (canvas.clientWidth) size(); }).observe(canvas);
   addEventListener('resize', layBoard);
-  layBoard(); size(); refresh();
+  layBoard(); size(); refresh(); restoreKept();
   if (document.fonts) document.fonts.ready.then(redraw);
   if (!calm) requestAnimationFrame(loop);
 </script>
