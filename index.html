@@ -242,18 +242,28 @@
     .sheet { padding:28px 30px; } .tiles { grid-template-columns:repeat(4,1fr); } .two, .grid { grid-template-columns:1fr 1fr; }
   }
   @media (min-width:920px) {
-    header { margin:14px 20px 0; padding:16px max(28px, calc(50vw - 600px)) 18px; gap:24px; flex-wrap:nowrap; justify-content:flex-start; }
+    /* --side = ระยะขอบซ้ายขวาร่วมกันของหัวเว็บ แผนผัง ฟอร์ม และหน้าจัดการ */
+    :root { --side:max(44px, calc(50vw - 780px)); }
+    header { margin:14px 20px 0; padding:16px calc(var(--side) - 20px) 18px; gap:24px; flex-wrap:nowrap; justify-content:flex-start; }
     #clock { width:auto; margin-left:auto; flex-direction:column; align-items:flex-end; gap:0; padding:0; border:0; }
     #day { font-size:1.1rem; } #time { font-size:2.1rem; line-height:1.2; }
     #logo { width:112px; }
     .unit { font-size:1.7rem; }
-    main { max-width:1240px; min-height:calc(100vh - 140px); padding:24px 40px; display:grid; grid-template-columns:1.1fr 1fr; column-gap:48px; align-content:center; }
+    main { max-width:none; min-height:calc(100vh - 150px); padding:26px var(--side) 30px; display:grid; grid-template-columns:minmax(0,1.32fr) minmax(420px,1fr); grid-template-rows:auto; column-gap:32px; align-content:center; }
+    #desk { max-width:none; margin:24px 0 60px; padding:0 var(--side); }
     h1 { font-size:2.4rem; }
-    #map { grid-column:1; width:100%; height:clamp(460px, 68vh, 680px); margin:0; align-self:center; }
-    form { grid-column:2; align-self:center; padding:30px; }
-    form { padding:24px 30px 26px; }
+    #map { grid-column:1; width:100%; height:0; min-height:100%; margin:0; border-radius:30px; background:linear-gradient(160deg,#ffffffd9,#fff6e299 55%,#ffffffb3); box-shadow:inset 0 2px 2px #fff, inset 0 0 0 1px #ecd9a8, 0 30px 70px -30px #52091559; }
+    form { grid-column:2; align-self:center; padding:26px 30px 28px; }
     .f { margin-bottom:13px; } #meter { margin-bottom:16px; } textarea { min-height:76px; } #btn { min-height:54px; }
     .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  }
+  @media (min-width:1400px) and (min-height:920px) {
+    form { padding:34px 38px 36px; } .f { margin-bottom:18px; } #meter { margin-bottom:22px; } textarea { min-height:96px; } #btn { min-height:60px; } main { column-gap:40px; }
+  }
+  @media (min-width:2200px) and (min-height:1100px) { :root { --side:calc(50vw - 960px); } form { padding:46px 50px; } .f { margin-bottom:28px; } textarea { min-height:140px; } }
+  @media (min-width:920px) and (max-height:800px) {
+    header { margin-top:10px; padding-top:9px; padding-bottom:10px; } #logo { width:84px; } h1 { font-size:1.9rem; } .unit { font-size:1.35rem; } #time { font-size:1.7rem; } #day { font-size:1rem; }
+    main { min-height:calc(100vh - 112px); padding-top:16px; padding-bottom:18px; } form { padding:16px 26px 18px; } #meter { margin-bottom:10px; } .f { margin-bottom:7px; } main select, main input[type=text] { min-height:44px; padding-top:8px; padding-bottom:8px; } main textarea { min-height:0; height:60px; } #btn { min-height:46px; } main label, main legend { margin-bottom:3px; } main .opt span { min-height:40px; padding:4px 8px; }
   }
   @media (prefers-reduced-motion:reduce) {
     *, *::before, *::after { animation:none !important; transition:none !important; }
@@ -307,7 +317,7 @@
       const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 60000);
       let text;
       try { text = await (await fetch(url, { method: 'POST', body: JSON.stringify({ fn, args }), signal: stop.signal, credentials: 'omit' })).text(); }
-      catch (e) { throw new Error('เชื่อมต่อระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง'); }
+      catch (e) { throw new Error(navigator.onLine === false ? 'ไม่มีอินเทอร์เน็ต เชื่อมต่อแล้วกดลองอีกครั้ง' : 'ติดต่อ Google Apps Script ไม่ได้ ตรวจลิงก์ใน config.js และตั้งผู้ที่มีสิทธิ์เข้าถึงเป็น "ทุกคน"'); }
       finally { clearTimeout(timer); }
       let reply; try { reply = JSON.parse(text); } catch (e) { reply = null; }
       if (!reply || typeof reply.ok !== 'boolean') throw new Error('ระบบหลังบ้านยังไม่ใช่เวอร์ชันล่าสุด ให้ Deploy เป็น New version');
@@ -496,7 +506,8 @@
   function idle() { island(scrolled ? 'clock' : '', scrolled ? $('time').textContent : ''); }
   function showState(done) {
     clearTimeout(islandTimer);
-    if (failed.length) return island('bad', 'บันทึกไม่สำเร็จ ' + failed.length + ' เรื่อง' + (failed[0].why && failed[0].why.length < 40 ? ': ' + failed[0].why : ''));
+    if (failed.length) { if (failed[0].why) show('บันทึกไม่สำเร็จ: ' + failed[0].why, 'err'); return island('bad', 'บันทึกไม่สำเร็จ ' + failed.length + ' เรื่อง'); }
+    if (/^บันทึกไม่สำเร็จ/.test($('status').textContent)) show('');
     if (doubles.length && !waiting) return island('bad2', 'รอยืนยันลิงก์ซ้ำ');
     if (waiting) return island('wait', waiting > 1 ? 'กำลังบันทึก ' + waiting + ' เรื่อง' : 'กำลังบันทึก');
     if (done) { island('ok', 'บันทึกแล้ว'); islandTimer = setTimeout(idle, 2400); }
@@ -603,11 +614,12 @@
     canvas.width = W * d; canvas.height = H * d;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const big = W > 480;
-    S = { big, pw: big ? 92 : 58, ph: big ? 62 : 39, hw: big ? 220 : 136, hh: big ? 128 : 70, text: big ? 16 : 13, tag: big ? 54 : 40, lane: big ? 26 : 12 };
+    const u = big ? Math.max(.9, Math.min(1.7, W / 620, H / 560)) : 1; // ขยายรูปตามขนาดแผนผัง
+    S = { big, u, pw: big ? 92 * u : 58, ph: big ? 62 * u : 39, hw: big ? 220 * u : 136, hh: big ? 128 * u : 70, text: big ? Math.round(15 + (u - 1) * 9) : 13, tag: big ? 62 * u : 40, lane: big ? 26 * u : 12 };
     nodes.forEach(n => {
       const dir = n.top ? 1 : -1, depth = Math.min(n.col, perRow - 1 - n.col);
       n.x = big ? W * (n.col + .5) / perRow : 18 + (W - 36) * (n.col + .5) / perRow;
-      n.y = n.top ? S.tag + S.ph / 2 : H - S.ph * .98 - S.text * 2 - 18;
+      n.y = n.top ? S.tag + S.ph / 2 : H - S.ph * .98 - S.text * 2 - (big ? 26 : 18);
       const port = W / 2 + (n.col - (perRow - 1) / 2) * S.hw / (perRow + .6), edge = H / 2 - dir * (S.hh / 2 + 5);
       const lane = edge - dir * S.lane * (1 + depth);
       n.path = [[n.x, n.y], [n.x, lane], [port, lane], [port, edge]];
@@ -801,14 +813,14 @@
     stamp(ART.hub, cx, cy, 1);
     if (!calm) { const round = 2 * (S.hw + S.hh); ctx.setLineDash([round * .07, round * .43]); ctx.lineDashOffset = -t * .12; box(x0 + 2, y0 + 2, S.hw - 4, S.hh - 4, 18, null, '#fffdf0', 3); ctx.setLineDash([]); }
     ctx.globalAlpha = 1 - gold;
-    label('ภ.2', cx, cy + (S.big ? 6 : 3), '#ffe39a', S.big ? 42 : 25, 700);
+    label('ภ.2', cx, cy + (S.big ? 6 * S.u : 3), '#ffe39a', S.big ? Math.round(42 * S.u) : 25, 700);
     const bw = S.hw * .66 / nodes.length;
     nodes.forEach((n, k) => {
-      const v = .3 + .7 * Math.abs(Math.sin(n.roll * .002 + k * 1.7)), bh = (S.big ? 24 : 13) * v;
+      const v = .3 + .7 * Math.abs(Math.sin(n.roll * .002 + k * 1.7)), bh = (S.big ? 24 * S.u : 13) * v;
       ctx.globalAlpha = (1 - gold) * (1 - lim(n.d) * .55);
-      box(cx - S.hw * .33 + k * bw + bw * .15, cy + (S.big ? 46 : 25) - bh, bw * .7, bh, 2, n.a > .5 ? '#fff' : '#f0c23f');
+      box(cx - S.hw * .33 + k * bw + bw * .15, cy + (S.big ? 46 * S.u : 25) - bh, bw * .7, bh, 2, n.a > .5 ? '#fff' : '#f0c23f');
     });
-    if (gold) { ctx.globalAlpha = gold; stamp(ART.hubOk, cx, cy, 1); label('บันทึกแล้ว', cx, cy + (S.big ? 10 : 7), '#520915', S.big ? 32 : 21, 700); }
+    if (gold) { ctx.globalAlpha = gold; stamp(ART.hubOk, cx, cy, 1); label('บันทึกแล้ว', cx, cy + (S.big ? 10 * S.u : 7), '#520915', S.big ? Math.round(32 * S.u) : 21, 700); }
     ctx.restore();
 
     confetti = confetti.filter(f => {
