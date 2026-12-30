@@ -1103,8 +1103,8 @@
   const imageText = c => c === NEGATIVE ? 'ด้านลบ' : 'ด้านบวก · ' + c;
   const nextNote = (d, change, draw) => {
     if (d.open <= today()) return null;
-    const note = el('p', { className: 'dim', textContent: 'เรื่องที่ส่งตั้งแต่ตอนนี้ เป็นเรื่องของวันที่ ' + Number(d.open.slice(8)) + ' ' + monthName(d.open.slice(0, 7)) });
-    return change ? el('div', {}, note, el('button', { type: 'button', className: 'soft', textContent: 'ดูเรื่องของวันที่ ' + Number(today().slice(8)), onclick: () => d.rounds.some(r => r.day === today()) ? change(today()) : draw({ ...d, round: today(), items: [], parts: [] }) })) : note;
+    const note = el('p', { className: 'dim', textContent: 'เรื่องที่ส่งตั้งแต่ตอนนี้ จะส่งในรายงานวันที่ ' + shortDate(d.open) + ' โดยระบุเป็นเรื่องของวันที่ ' + shortDate(today()) });
+    return change ? el('div', {}, note, el('button', { type: 'button', className: 'soft', textContent: 'ดูรายงานของวันที่ ' + Number(today().slice(8)), onclick: () => d.rounds.some(r => r.day === today()) ? change(today()) : draw({ ...d, round: today(), items: [], parts: [] }) })) : note;
   };
   // ตัวกรองวันที่ เดือน ปี แยกช่อง: เลือกได้ทุกวัน ทุกเดือน และปีล่วงหน้าอีก 4 ปี
   const two2 = n => String(n).padStart(2, '0'), fullDays = at => new Date(at.slice(0, 4), at.slice(5, 7), 0).getDate();
@@ -1153,10 +1153,12 @@
         el('div', { className: 'acts' }, el('button', { type: 'button', className: 'soft', textContent: shortDate(x.round), title: 'เปิดรายการของวันนี้', onclick: () => showList(x.round) }))))));
   }
   const shortDate = v => Number(v.slice(8)) + ' ' + ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][v.slice(5, 7) - 1] + ' ' + String(Number(v.slice(0, 4)) + 543).slice(2);
+  // บอกวันที่ด้วยเมื่อเรื่องนั้นลงข้อมูลคนละวันกับรายงาน
+  const sentOn = (d, x) => { const at = Number(x.key.split('|')[1]), day = at ? new Date(at + 7 * 36e5).toISOString().slice(0, 10) : d.round; return day === d.round ? '' : shortDate(day) + ' '; };
   function itemRow(d, x) {
     const edit = el('button', { type: 'button', title: 'แก้ไข', onclick: () => editItem(d, x) }, icon('edit')), bin = el('button', { type: 'button', title: 'ลบ', onclick: () => dropItem(d, x) }, icon('bin'));
     edit.setAttribute('aria-label', 'แก้ไข ' + x.title); bin.setAttribute('aria-label', 'ลบ ' + x.title);
-    return el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: [x.station && x.unit.startsWith('สภ.') ? x.unit.replace(' ภ.จว.' + x.province, '') : x.unit, x.time ? x.time + ' น.' : ''].filter(Boolean).join(' · ') }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: imageText(x.category) })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })), x.lock ? el('span', { className: 'num', textContent: 'ส่งแล้ว' }) : el('div', { className: 'acts' }, edit, bin));
+    return el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: [x.station && x.unit.startsWith('สภ.') ? x.unit.replace(' ภ.จว.' + x.province, '') : x.unit, x.time ? sentOn(d, x) + x.time + ' น.' : ''].filter(Boolean).join(' · ') }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: imageText(x.category) })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })), x.lock ? el('span', { className: 'num', textContent: 'ส่งแล้ว' }) : el('div', { className: 'acts' }, edit, bin));
   }
   function run(button, text, promise, fail, done) {
     const old = button.textContent; button.disabled = true; button.textContent = text; fail('');
@@ -1532,7 +1534,7 @@
   function drawSettings(d) {
     const [h, m] = d.time.split(':'), two = n => String(n).padStart(2, '0'), minutes = Array.from({ length: 12 }, (_, i) => two(i * 5)); if (!minutes.includes(m)) minutes.push(m);
     const hour = pick('ชั่วโมง', Array.from({ length: 24 }, (_, i) => [two(i), two(i)]), h, v => { day.value = Number(v) < 12 ? 'prev' : 'same'; tell(); }), minute = pick('นาที', minutes.sort().map(v => [v, v]), m, () => tell());
-    const day = pick('วันที่ในรายงาน', [['same', 'วันเดียวกับที่ส่ง'], ['prev', 'วันก่อนหน้าวันที่ส่ง']], d.workDay, () => tell());
+    const day = pick('วันที่จัดเก็บในเว็บ', [['same', 'วันเดียวกับที่ส่ง'], ['prev', 'วันก่อนหน้าวันที่ส่ง']], d.workDay, () => tell());
     const toggle = (text, on) => { const i = el('input', { type: 'checkbox', checked: on, onchange: () => tell() }); i.setAttribute('role', 'switch'); return [i, el('label', { className: 'switch' }, el('span', { textContent: text }), i)]; };
     const [on, onRow] = toggle('ส่งรายงานเข้า LINE อัตโนมัติ', d.enabled), [empty, emptyRow] = toggle('ส่งด้วยแม้วันนั้นไม่มีเรื่อง', d.sendEmpty);
     const input = (v, o) => el('input', Object.assign({ value: v, autocomplete: 'off' }, o)), to = input(d.lineTo, { spellcheck: false, placeholder: 'U… หรือ C…' }), token = input('', { type: 'password', autocomplete: 'new-password', placeholder: d.hasToken ? 'ตั้งไว้แล้ว เว้นว่างถ้าไม่เปลี่ยน' : 'ยังไม่ได้ตั้ง' });
@@ -1556,7 +1558,7 @@
       return el('details', {}, el('summary', {}, el('span', { textContent: 'ภ.จว.' + p }), num(d.units[p].length + ' แห่ง')), el('p', { className: 'dim', textContent: 'บรรทัดละหนึ่ง สภ. ไม่ต้องใส่คำว่า สภ.' }), area, err, el('div', { className: 'foot' }, ok));
     });
     sheet('ตั้งค่า', [], d.ready ? null : el('p', { className: 'err', textContent: 'ยังไม่ได้เปิดตัวตั้งเวลา ให้เปิดชีตแล้วกดเมนู "1) ติดตั้งระบบ" หนึ่งครั้ง' }),
-      el('h3', { textContent: 'เวลาแจ้งเตือน' }), onRow, el('div', { className: 'grid' }, el('div', {}, el('label', { textContent: 'เวลาส่ง (24 ชั่วโมง)' }), el('div', { className: 'time' }, hour, el('span', { textContent: ':' }), minute)), cell('วันที่ในรายงาน', day)), emptyRow, note,
+      el('h3', { textContent: 'เวลาแจ้งเตือน' }), onRow, el('div', { className: 'grid' }, el('div', {}, el('label', { textContent: 'เวลาส่ง (24 ชั่วโมง)' }), el('div', { className: 'time' }, hour, el('span', { textContent: ':' }), minute)), cell('วันที่จัดเก็บในเว็บ', day)), emptyRow, note,
       el('h3', { textContent: 'LINE' }), el('div', { className: 'grid' }, cell('ID ผู้รับ', to), cell('Channel access token', token)), el('div', { className: 'foot' }, test, now),
       el('h3', { textContent: 'การ์ดปุ่มกรอกรายงาน' }), el('p', { className: 'dim', textContent: 'ส่งให้ทันทีเมื่อมีคนเพิ่มเพื่อน หรือพิมพ์คำว่า "เมนู" ใช้ใน LINE บนคอมพิวเตอร์ได้' }), el('div', { className: 'grid', style: 'grid-template-columns:minmax(0,1fr)' }, cell('ลิงก์ฟอร์มในปุ่ม', form)), el('div', { className: 'foot' }, card),
       el('h3', { textContent: 'ข้อความในรายงาน' }), el('div', { className: 'grid' }, cell('คำขึ้นต้น', greet), cell('ชื่อฝ่ายที่ส่ง', from), cell('ชื่อผลงาน', subject), cell('คำลงท้าย', closing)),
