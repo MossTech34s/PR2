@@ -175,6 +175,29 @@
   a.soft.link { display:inline-flex; align-items:center; font-family:'Chakra Petch','Prompt',sans-serif; text-decoration:none; }
   .items li.mid { align-items:center; } .items .mid b { font-weight:600; }
   #kept { margin:12px 0 0; text-align:center; color:var(--muted); font-size:.93rem; } #kept[hidden] { display:none; } #clear { min-height:36px; padding:0 12px; background:none; color:var(--accent); font-size:.93rem; font-weight:600; text-decoration:underline; }
+  /* ต้อนรับหลังเข้าสู่ระบบ: วงสีเลือดหมูแผ่จากปุ่ม แล้ววาดเครื่องหมายถูกสีทอง */
+  #welcome { position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:24px; border:0; overflow:hidden; color:#fff; text-align:center; font-family:'Prompt',sans-serif; background:radial-gradient(circle at 50% 38%,#a3293f,#700e23 45%,#430711); }
+  #welcome[open] { display:grid; place-items:center; animation:reveal .75s cubic-bezier(.3,.7,.2,1) both; } #welcome::backdrop { background:none; }
+  #welcome.bye { opacity:0; transform:scale(1.05); transition:opacity .45s ease, transform .6s cubic-bezier(.3,.7,.2,1); }
+  #welcome svg { display:block; width:clamp(118px,30vw,158px); margin:0 auto 22px; overflow:visible; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+  #welcome .disc { fill:#ffffff12; transform-origin:60px 60px; animation:bloom .7s .25s var(--spring) both; }
+  #welcome .ring { stroke:url(#au); stroke-width:5; stroke-dasharray:100; transform:rotate(-90deg); transform-origin:60px 60px; animation:trace .7s .3s cubic-bezier(.6,0,.2,1) both; }
+  #welcome .check { stroke:#fff3b8; stroke-width:8; stroke-dasharray:100; animation:trace .42s .85s cubic-bezier(.5,0,.2,1) both; }
+  #welcome .wave { stroke:#f7cf5e; stroke-width:2; transform-origin:60px 60px; animation:wave 1s 1.05s ease-out both; }
+  #hello { margin:0; outline:none; font:700 clamp(2rem,7vw,2.9rem)/1.25 'Chakra Petch','Prompt',sans-serif; color:#f7cf5e; background:linear-gradient(100deg,#f7cf5e 35%,#fffbe6 50%,#f7cf5e 65%) 120% 0/250% 100%; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:lift .6s .8s var(--spring) both, glint 1.3s 1.05s ease-out both; }
+  #helloName, #helloUnit { margin:6px 0 0; font-size:1.15rem; animation:lift .6s .92s var(--spring) both; overflow-wrap:anywhere; } #helloUnit { margin-top:0; color:#f3d9a0; font-size:1rem; animation-delay:1s; }
+  #welcome i { display:block; width:150px; height:3px; margin:24px auto 0; border-radius:3px; background:linear-gradient(90deg,transparent,#e6b42e,transparent) 0 0/60% 100% no-repeat #ffffff1f; animation:lift .5s 1.1s both, slide 1.1s 1.1s linear infinite; }
+  @keyframes reveal { from { clip-path:circle(0 at var(--x,50%) var(--y,50%)); } to { clip-path:circle(150vmax at var(--x,50%) var(--y,50%)); } }
+  @keyframes bloom { from { transform:scale(.4); opacity:0; } } @keyframes trace { from { stroke-dashoffset:100; opacity:0; } 1% { opacity:1; } to { stroke-dashoffset:0; } } @keyframes wave { from { opacity:0; } 2% { opacity:.9; } to { transform:scale(1.7); opacity:0; } }
+  @keyframes lift { from { opacity:0; transform:translateY(16px); } } @keyframes glint { to { background-position:-60% 0; } } @keyframes slide { from { background-position:-150% 0; } to { background-position:250% 0; } }
+  /* เปลี่ยนหน้า: เนื้อหาไล่ขึ้นทีละส่วน ระหว่างรอมีแถบทองวิ่ง */
+  .sheet:not(.still) > * { animation:lift .5s cubic-bezier(.2,.8,.2,1) both; } .sheet:not(.still) > :nth-child(2) { animation-delay:.04s; } .sheet:not(.still) > :nth-child(3) { animation-delay:.08s; } .sheet:not(.still) > :nth-child(4) { animation-delay:.12s; } .sheet:not(.still) > :nth-child(n+5) { animation-delay:.16s; }
+  .sheet > .dock { animation:none !important; }
+  .bone { height:18px; margin:0 0 14px; border-radius:9px; background:linear-gradient(100deg,#700e2312 40%,#e6b42e40 50%,#700e2312 60%) 0 0/300% 100%; animation:bone 1.3s linear infinite !important; } .bone.big { height:74px; border-radius:20px; } @keyframes bone { from { background-position:100% 0; } to { background-position:0 0; } }
+  #desk::before { content:''; position:fixed; z-index:40; inset:0 0 auto; height:3px; opacity:0; background:linear-gradient(90deg,transparent,#e6b42e,#fff3b8,#e6b42e,transparent) 0 0/45% 100% no-repeat; transition:opacity .25s; pointer-events:none; } #desk.busy::before { opacity:1; animation:slide 1s linear infinite; }
+  #desk.busy .sheet > :not(.bar):not(.bone) { opacity:.55; transition:opacity .25s; }
+  #box { opacity:0; transition:opacity .2s, overlay .2s allow-discrete, display .2s allow-discrete; } #box[open] { opacity:1; }
+  #box .main.busy { white-space:nowrap; } #box .main.busy::after { content:''; display:inline-block; width:1em; height:1em; margin-left:.5em; vertical-align:-.15em; border:2.5px solid #ffffff55; border-top-color:#f7cf5e; border-radius:50%; animation:turn .7s linear infinite; }
   .nb { white-space:nowrap; } .paper, .items b, #desk p { text-wrap:pretty; }
   .num { flex:none; padding:2px 11px; border-radius:12px; color:var(--accent); background:#700e2314; font-size:.93rem; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; } .num.ok { color:#4c3a06; background:#f7e3a4; }
   #desk h3.prov { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:26px 0 4px; padding:10px 12px 10px 16px; border-radius:16px; color:#fff; background:linear-gradient(100deg,#700e23,#520915); box-shadow:inset 4px 0 0 #e6b42e; font-size:1.14rem; overflow:hidden; } #desk .bar + h3.prov { margin-top:6px; } h3.prov .num { color:#520915; background:#f7cf5e; font-weight:600; } h3.prov + .items li:first-child { border-top:0; }
@@ -314,6 +337,9 @@
 <section id="desk" hidden></section>
 <nav id="menu" aria-label="เมนูหลัก"></nav>
 <dialog id="box"></dialog>
+<dialog id="welcome" aria-labelledby="hello"><div>
+  <svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="au" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".55" stop-color="#e6b42e"/><stop offset="1" stop-color="#c98f12"/></linearGradient></defs><circle class="wave" cx="60" cy="60" r="50"/><circle class="disc" cx="60" cy="60" r="50"/><circle class="ring" cx="60" cy="60" r="50" pathLength="100"/><path class="check" d="M38 61.500 53.500 77 83 45.500" pathLength="100"/></svg>
+  <h2 id="hello" tabindex="-1">ยินดีต้อนรับ</h2><p id="helloName"></p><p id="helloUnit"></p><i></i></div></dialog>
 <dialog id="dupBox" aria-labelledby="dupHead"><h2 id="dupHead">ลิงก์นี้เคยส่งแล้ว</h2><p id="dupTitle"></p><p id="dupMeta"></p><div class="row"><button type="button" id="dupNo">ไม่ส่งซ้ำ</button><button type="button" id="dupYes">ส่งซ้ำ</button></div></dialog>
 <div id="island" role="status"><span id="mark" aria-hidden="true"></span><span id="say"></span><button id="again" type="button" hidden>ลองอีกครั้ง</button></div>
 <script>
@@ -458,7 +484,7 @@
       .withSuccessHandler(res => {
         waiting--;
         if (res && res.dup) { item.dup = res.dup; doubles.push(item); showState(); return askDouble(); }
-        dropItemKept(item); item.ok = true; if (item.arrived || calm) celebrate(performance.now()); showState(true); })
+        dropItemKept(item); forget(); item.ok = true; if (item.arrived || calm) celebrate(performance.now()); showState(true); })
       .withFailureHandler(err => {
         waiting--; item.why = String(err && err.message || '').replace(/^Error:\s*/, ''); item.tries = (item.tries || 0) + 1;
         // ระบบไม่ว่างหรือเน็ตสะดุด: ลองใหม่เอง 2 ครั้ง (รหัสเดิม จึงไม่บันทึกซ้ำ)
@@ -934,7 +960,14 @@
 
 
   /* ---------- เมนูจากโลโก้ + หน้าจัดการ ---------- */
-  const api = (name, ...args) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name](...args));
+  const memo = new Map(), READ = /^admin(Round|Month|Log)$/;
+  function api(name, ...args) {
+    const p = new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name](...args));
+    if (READ.test(name)) { p.key = name + JSON.stringify(args); const at = memo.version; p.then(v => { if (at === memo.version) memo.set(p.key, v); }, () => {}); }
+    else if (!/^(admin(Search|Export|Users|Settings|TestLine|Backup)|login|logout)$/.test(name)) { forget(); p.then(forget, forget); }
+    return p;
+  }
+  function forget() { memo.version = (memo.version || 0) + 1; memo.clear(); }
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props || {}); n.append(...kids.filter(k => k != null)); return n; };
   const PATHS = {
     form: 'M12 5v14M5 12h14', list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', report: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
@@ -972,7 +1005,7 @@
   addEventListener('scroll', closeMenu, { passive: true });
   addEventListener('keydown', e => { if (e.key === 'Escape' && $('menu').classList.contains('on')) { closeMenu(); $('logoBtn').focus(); } });
 
-  function setMe(user) { me = user; store('sessionStorage', 'me', user ? JSON.stringify(user) : null); }
+  function setMe(user) { me = user; forget(); store('sessionStorage', 'me', user ? JSON.stringify(user) : null); }
   function dialog(title, build) {
     const box = $('box'), error = el('p', { className: 'err' }); error.setAttribute('role', 'alert');
     box.replaceChildren(el('h2', { textContent: title }), ...build(text => { error.textContent = text; }, () => box.close()), error);
@@ -980,7 +1013,7 @@
   }
   const clean = err => String(err && err.message || err).replace(/^Error:\s*/, '');
   function field(label, input) { const id = 'x' + Math.random().toString(36).slice(2); input.id = id; const l = el('label', { textContent: label }); l.htmlFor = id; return [l, input]; }
-  function buttons(yes, no, close) { return el('div', { className: 'row' }, el('button', { type: 'button', className: 'soft', textContent: no, onclick: close }), yes); }
+  function buttons(yes, no, close) { return el('div', { className: 'row' }, yes, el('button', { type: 'button', className: 'soft', textContent: no, onclick: close })); }
 
   function askLogin(next) {
     wanted = next || 'list';
@@ -991,31 +1024,56 @@
       f.onsubmit = e => {
         e.preventDefault(); fail('');
         if (!name.value.trim() || !pass.value) return fail('กรุณากรอกชื่อผู้ใช้และรหัสผ่าน');
-        ok.disabled = true; ok.textContent = 'กำลังตรวจสอบ';
-        api('login', name.value, pass.value).then(user => { setMe(user); close(); const v = VIEWS.find(x => x[0] === wanted); go(v && !can(v) ? 'list' : wanted); })
-          .catch(err => { fail(clean(err)); ok.disabled = false; ok.textContent = 'เข้าสู่ระบบ'; pass.value = ''; pass.focus(); });
+        ok.disabled = true; ok.classList.add('busy'); ok.textContent = 'ตรวจสอบ';
+        api('login', name.value, pass.value).then(user => { setMe(user); const v = VIEWS.find(x => x[0] === wanted), to = v && !can(v) ? 'list' : wanted; welcome(ok, () => go(to), close); })
+          .catch(err => { fail(clean(err)); ok.disabled = false; ok.classList.remove('busy'); ok.textContent = 'เข้าสู่ระบบ'; pass.value = ''; pass.focus(); });
       };
       setTimeout(() => name.focus(), 60);
       return [f];
     });
   }
 
+  // ต้อนรับ: โหลดหน้าถัดไปไปพร้อมกัน แตะเพื่อข้ามได้
+  function welcome(from, open, close) {
+    const w = $('welcome'), r = from.getBoundingClientRect(), pause = ms => new Promise(ok => setTimeout(ok, ms)); let skip;
+    w.style.setProperty('--x', r.left + r.width / 2 + 'px'); w.style.setProperty('--y', r.top + r.height / 2 + 'px');
+    $('helloName').textContent = me.name; $('helloUnit').textContent = me.prov ? 'ภ.จว.' + me.prov : 'ตำรวจภูธรภาค 2';
+    w.classList.remove('bye'); w.showModal(); $('hello').focus({ preventScroll: true });
+    const skipped = new Promise(ok => { skip = ok; }); w.onclick = skip; w.oncancel = e => { e.preventDefault(); skip(); };
+    const ready = pause(calm ? 0 : 420).then(() => { close(); return open(); }).catch(() => {});
+    Promise.race([skipped, Promise.all([pause(calm ? 900 : 2100), Promise.race([ready, pause(6000)])])]).then(async () => {
+      if (!calm) { w.classList.add('bye'); replay($('desk')); const sh = $('desk').querySelector('.sheet'); if (sh) { sh.classList.add('still'); void sh.offsetWidth; sh.classList.remove('still'); } await pause(430); }
+      w.close(); w.classList.remove('bye');
+    });
+  }
+  function replay(n) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
+
   function go(name) {
     if (name !== 'form' && !me) return askLogin(name);
     tab = name;
     document.querySelector('main').hidden = name !== 'form'; $('desk').hidden = name === 'form';
-    scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
-    if (name !== 'form') { $('desk').style.animation = 'none'; void $('desk').offsetWidth; $('desk').style.animation = ''; ({ list: showList, report: showReport, stats: showStats, missing: showMissing, links: showLinks, log: showLog, users: showUsers, settings: showSettings })[name](); }
+    scrollTo(0, 0); $('desk').classList.remove('busy');
+    if (name === 'form') { if (!calm) replay($('form')); } else { replay($('desk')); return ({ list: showList, report: showReport, stats: showStats, missing: showMissing, links: showLinks, log: showLog, users: showUsers, settings: showSettings })[name](); }
   }
-  function sheet(title, tools, ...body) { $('desk').replaceChildren(el('div', { className: 'sheet' }, el('div', { className: 'bar' }, el('h2', { textContent: title }), ...tools), ...body)); }
+  let drawn = 0;
+  function sheet(title, tools, ...body) { drawn++; $('desk').replaceChildren(el('div', { className: 'sheet' }, el('div', { className: 'bar' }, el('h2', { textContent: title }), ...tools), ...body)); }
   // เรียกข้อมูล ถ้าเปลี่ยนหน้าไปแล้วจะไม่วาดทับ
   function load(title, promise, draw) {
-    const here = tab;
-    if (!$('desk').firstChild || $('desk').dataset.tab !== here) sheet(title, [], el('p', { className: 'wait', textContent: 'กำลังโหลด' }));
-    $('desk').dataset.tab = here;
-    promise.then(data => { if (tab === here) draw(data); }).catch(err => {
+    const here = tab, desk = $('desk'), old = promise.key && memo.get(promise.key), bones = () => [el('p', { className: 'bone' }), el('p', { className: 'bone big' }), el('p', { className: 'bone' }), el('p', { className: 'bone big' }), el('p', { className: 'bone' })];
+    if (old) draw(old); else if (!desk.firstChild || desk.dataset.tab !== here) sheet(title, [], ...bones());
+    desk.dataset.tab = here; desk.classList.toggle('busy', !old); const mine = drawn, turn = load.turn = (load.turn || 0) + 1;
+    return promise.then(data => {
+      if (tab !== here || load.turn !== turn) return; desk.classList.remove('busy');
+      if (old) {
+        // มีของใหม่กว่า: วาดใหม่เฉพาะเมื่อผู้ใช้ยังไม่ได้กดหรือพิมพ์อะไรต่อ
+        if (JSON.stringify(old) === JSON.stringify(data) || drawn !== mine || $('box').open || /INPUT|SELECT/.test((document.activeElement || {}).tagName) && desk.contains(document.activeElement)) return;
+        const y = scrollY; draw(data); const sh = desk.querySelector('.sheet'); if (sh) sh.classList.add('still'); scrollTo(0, y); return;
+      }
+      draw(data);
+    }).catch(err => {
+      if (tab === here && load.turn === turn) desk.classList.remove('busy');
       if (clean(err) === 'LOGIN') { setMe(null); const back = tab; go('form'); return askLogin(back); }
-      if (tab === here) sheet(title, [], el('p', { className: 'err', textContent: clean(err) }), el('button', { type: 'button', className: 'soft', textContent: 'ลองอีกครั้ง', onclick: () => go(here) }));
+      if (tab === here && load.turn === turn) sheet(title, [], el('p', { className: 'err', textContent: clean(err) }), el('button', { type: 'button', className: 'soft', textContent: 'ลองอีกครั้ง', onclick: () => go(here) }));
     });
   }
   const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
@@ -1071,7 +1129,7 @@
   const safeUrl = s => /^https?:\/\//i.test(s) ? s : '#';
 
   /* รายการ: ดู แก้ ลบ */
-  function showList(round) { load('รายการ', api('adminRound', me.token, round || ''), drawList); }
+  function showList(round) { return load('รายการ', api('adminRound', me.token, round || ''), drawList); }
   function drawList(d) {
     const groups = [...orders(), ''].map(p => [p, d.items.filter(x => p ? x.province === p : !orders().includes(x.province))]).filter(g => g[1].length);
     sheet('รายการ ' + d.items.length + ' เรื่อง', [roundPick(d, showList, drawList)], finder(''), d.round === d.open ? nextNote(d) : null,
@@ -1123,7 +1181,7 @@
     const old = () => { const t = el('textarea', { value: text }); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.append(t); t.focus(); t.select(); t.setSelectionRange(0, text.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } t.remove(); done(ok); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), old); else old();
   }
-  function showReport(round) { load('รายงานฉบับเต็ม', api('adminRound', me.token, round || ''), drawReport); }
+  function showReport(round) { return load('รายงานฉบับเต็ม', api('adminRound', me.token, round || ''), drawReport); }
   function drawReport(d) {
       if (!d.items.length) return sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport)], d.round === d.open ? nextNote(d) : null, emptyDay(d, showReport));
       const many = d.parts.length > 1, buttons = cls => d.parts.map((text, i) => copyButton(many ? 'คัดลอกข้อความที่ ' + (i + 1) : 'คัดลอกรายงาน', text, cls));
@@ -1150,7 +1208,7 @@
     const line = (name, x, y) => el('tr', {}, el('td', { textContent: name }), el('td', { textContent: x.toLocaleString() }), el('td', { textContent: y.toLocaleString() }), el('td', { textContent: signed(y - x) }));
     return el('table', { className: 'cmp' }, el('thead', {}, el('tr', {}, ...['หน่วยงาน', 'เดือนก่อน', 'เดือนนี้', 'ต่างกัน'].map(t => el('th', { textContent: t })))), el('tbody', {}, ...names.map(n => line(n === REGION_PAGE ? 'เพจ ภ.2' : me.prov ? n : 'ภ.จว.' + n, a[n] || 0, b[n] || 0)), line('รวม', was.rows.length, rows.length)));
   }
-  function showStats(month, day) { load('สถิติ', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawStats(d, Math.min(day || 0, fullDays(d.month)))); }
+  function showStats(month, day) { return load('สถิติ', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawStats(d, Math.min(day || 0, fullDays(d.month)))); }
   function drawStats(d, day) {
     const rows = day ? d.rows.filter(r => r[0] === day) : d.rows, cats = [0, 1, 2].map(i => rows.filter(r => r[3] === i).length), byProv = count(rows, r => r[1]);
     const units = Object.entries(count(rows.filter(r => r[2]), unitText)).sort((a, b) => b[1] - a[1]).slice(0, 10), byDay = count(d.rows, r => r[0]);
@@ -1168,7 +1226,7 @@
   }
 
   /* หน่วยที่ยังไม่ส่ง */
-  function showMissing(month, day) { load('หน่วยที่ยังไม่ส่ง', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawMissing(d, Math.min(day || (d.month === shown(d).slice(0, 7) ? Number(shown(d).slice(8)) : 31), fullDays(d.month)))); }
+  function showMissing(month, day) { return load('หน่วยที่ยังไม่ส่ง', api('adminMonth', me.token, month || today().slice(0, 7)), d => drawMissing(d, Math.min(day || (d.month === shown(d).slice(0, 7) ? Number(shown(d).slice(8)) : 31), fullDays(d.month)))); }
   function drawMissing(d, day) {
     if (d.month + '-' + two2(day) > d.open) return sheet('หน่วยที่ยังไม่ส่ง', [datePick(d, day, false, m => showMissing(m, day), n => drawMissing(d, n))], el('p', { className: 'wait', textContent: 'ยังไม่ถึงวันที่นี้' }));
     const rows = d.rows.filter(r => r[0] === day), list0 = provs(), none = list0.filter(p => !rows.some(r => r[1] === p));
@@ -1237,7 +1295,7 @@
   }
 
   /* ประวัติการแก้ไข */
-  function showLog() { load('ประวัติการแก้ไข', api('adminLog', me.token), drawLog); }
+  function showLog() { return load('ประวัติการแก้ไข', api('adminLog', me.token), drawLog); }
   function drawLog(list) {
     sheet('ประวัติการแก้ไข', [], list.length ? el('p', { className: 'dim', textContent: list.length >= 200 ? 'แสดง 200 รายการล่าสุด ดูทั้งหมดได้ในชีต "ประวัติการแก้ไข"' : 'เรื่องที่ถูกแก้ไขหรือลบ ' + list.length + ' รายการ' }) : el('p', { className: 'wait', textContent: 'ยังไม่มีการแก้ไขหรือลบ' }),
       el('ul', { className: 'items' }, ...list.map(x => el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', { textContent: x.unit }), el('br'), el('small', { textContent: x.user + ' · ' + x.at }), x.detail ? el('p', { className: 'detail', textContent: x.detail }) : null), el('span', { className: 'num', textContent: x.act })))));
@@ -1246,7 +1304,7 @@
   /* ผู้ใช้งาน */
   const ROLE = { prov: 'ระดับ ภ.จว. (เฉพาะจังหวัดตัวเอง)', admin: 'ระดับ ภ.2 (ทุกเมนู ทุกจังหวัด)', user: 'ภ.2 ดูแลรายการอย่างเดียว' };
   const ROLE_NOTE = { prov: 'ดู แก้ ลบ สถิติ และส่งออก ของจังหวัดตัวเอง', admin: 'ทำได้ทุกอย่าง ยกเว้นผู้ใช้งานและตั้งค่า', user: 'ดู แก้ ลบรายการของทุกจังหวัด ไม่เห็นรายงานและสถิติ' };
-  function showUsers() { load('ผู้ใช้งาน', api('adminUsers', me.token), drawUsers); }
+  function showUsers() { return load('ผู้ใช้งาน', api('adminUsers', me.token), drawUsers); }
   function drawUsers(list) {
     sheet('ผู้ใช้งาน', [el('button', { type: 'button', className: 'main', textContent: 'เพิ่มผู้ใช้', onclick: () => editUser(null) })], el('ul', { className: 'items' }, ...list.map(u => {
       const edit = el('button', { type: 'button', title: 'แก้ไข', onclick: () => editUser(u) }, icon('edit')); edit.setAttribute('aria-label', 'แก้ไข ' + u.name);
@@ -1465,7 +1523,7 @@
   }
 
   /* ---------- ตั้งค่า ---------- */
-  function showSettings() { load('ตั้งค่า', api('adminSettings', me.token), drawSettings); }
+  function showSettings() { return load('ตั้งค่า', api('adminSettings', me.token), drawSettings); }
   function drawSettings(d) {
     const [h, m] = d.time.split(':'), two = n => String(n).padStart(2, '0'), minutes = Array.from({ length: 12 }, (_, i) => two(i * 5)); if (!minutes.includes(m)) minutes.push(m);
     const hour = pick('ชั่วโมง', Array.from({ length: 24 }, (_, i) => [two(i), two(i)]), h, v => { day.value = Number(v) < 12 ? 'prev' : 'same'; tell(); }), minute = pick('นาที', minutes.sort().map(v => [v, v]), m, () => tell());
