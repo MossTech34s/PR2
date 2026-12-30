@@ -964,7 +964,7 @@
   function api(name, ...args) {
     const p = new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[name](...args));
     if (READ.test(name)) { p.key = name + JSON.stringify(args); const at = memo.version; p.then(v => { if (at === memo.version) memo.set(p.key, v); }, () => {}); }
-    else if (!/^(admin(Search|Export|Users|Settings|TestLine|Backup)|login|logout)$/.test(name)) { forget(); p.then(forget, forget); }
+    else if (!/^(admin(Search|Export|Users|Settings|TestLine|SendCard|Backup)|login|logout)$/.test(name)) { forget(); p.then(forget, forget); }
     return p;
   }
   function forget() { memo.version = (memo.version || 0) + 1; memo.clear(); }
@@ -1531,6 +1531,7 @@
     const toggle = (text, on) => { const i = el('input', { type: 'checkbox', checked: on, onchange: () => tell() }); i.setAttribute('role', 'switch'); return [i, el('label', { className: 'switch' }, el('span', { textContent: text }), i)]; };
     const [on, onRow] = toggle('ส่งรายงานเข้า LINE อัตโนมัติ', d.enabled), [empty, emptyRow] = toggle('ส่งด้วยแม้วันนั้นไม่มีเรื่อง', d.sendEmpty);
     const input = (v, o) => el('input', Object.assign({ value: v, autocomplete: 'off' }, o)), to = input(d.lineTo, { spellcheck: false, placeholder: 'U… หรือ C…' }), token = input('', { type: 'password', autocomplete: 'new-password', placeholder: d.hasToken ? 'ตั้งไว้แล้ว เว้นว่างถ้าไม่เปลี่ยน' : 'ยังไม่ได้ตั้ง' });
+    const here = window.API_URL && location.protocol === 'https:' ? location.origin + location.pathname : '', form = input(d.formUrl || here, { spellcheck: false, placeholder: 'https://', inputMode: 'url' }), liffUrl = /^\d+-\w+$/.test(String(window.LIFF_ID || '').trim()) ? 'https://liff.line.me/' + window.LIFF_ID.trim() : '';
     const greet = input(d.greeting), from = input(d.from), subject = input(d.subject), closing = input(d.closing), note = el('p', { className: 'note dim' }), error = el('p', { className: 'err' }); error.setAttribute('role', 'alert');
     const fail = t => { error.textContent = t; }, cell = (label, x) => el('div', {}, ...field(label, x));
     function tell() {
@@ -1538,10 +1539,11 @@
       note.textContent = !on.checked ? 'ปิดอยู่ ระบบจะเก็บเรื่องไว้และไม่ส่งจนกว่าจะเปิด' : 'ส่งทุกวันเวลา ' + hour.value + ':' + minute.value + ' น. (อาจช้าได้ไม่เกินราว 5 นาที) ' + (d.sentToday ? 'รอบวันนี้ส่งแล้ว ' : late < 0 ? '' : late <= 60 ? 'เวลานี้ผ่านไปแล้ว รอบวันนี้จะส่งภายใน 5 นาทีหลังบันทึก ' : 'เลยเวลาของวันนี้แล้ว จะเริ่มส่งพรุ่งนี้ ') + 'ตอนนี้มี ' + d.pending + ' เรื่องรอส่ง';
     }
     const save = el('button', { type: 'button', className: 'main', textContent: 'บันทึกการตั้งค่า' });
-    const collect = () => ({ enabled: on.checked, time: hour.value + ':' + minute.value, workDay: day.value, sendEmpty: empty.checked, lineTo: to.value, lineToken: token.value, greeting: greet.value, from: from.value, subject: subject.value, closing: closing.value });
+    const collect = () => ({ enabled: on.checked, time: hour.value + ':' + minute.value, workDay: day.value, sendEmpty: empty.checked, lineTo: to.value, lineToken: token.value, formUrl: form.value, liffUrl, greeting: greet.value, from: from.value, subject: subject.value, closing: closing.value });
     save.onclick = () => run(save, 'กำลังบันทึก', api('adminSaveSettings', me.token, collect()), fail, data => { drawSettings(data); flash('บันทึกการตั้งค่าแล้ว'); });
     const test = el('button', { type: 'button', className: 'soft', textContent: 'ทดสอบส่งข้อความ' }); test.onclick = () => run(test, 'กำลังส่ง', api('adminTestLine', me.token), fail, () => { test.disabled = false; test.textContent = 'ทดสอบส่งข้อความ'; flash('ส่งข้อความทดสอบแล้ว'); });
     const now = el('button', { type: 'button', className: 'soft', textContent: 'ส่งรายงานตอนนี้' }); now.onclick = () => dialog('ส่งรายงานเข้า LINE ตอนนี้', (bad, close) => { const ok = el('button', { type: 'button', className: 'main', textContent: 'ส่งเลย' }); ok.onclick = () => run(ok, 'กำลังส่ง', api('adminSendNow', me.token), bad, n => { close(); showSettings(); flash(n ? 'ส่งแล้ว ' + n + ' เรื่อง' : 'ไม่มีเรื่องรอส่ง'); }); return [el('p', { textContent: 'จะส่ง ' + d.pending + ' เรื่องที่รออยู่ ส่งแล้วเรียกคืนไม่ได้' }), buttons(ok, 'ยกเลิก', close)]; });
+    const card = el('button', { type: 'button', className: 'soft', textContent: 'ส่งการ์ดเข้า LINE' }); card.onclick = () => run(card, 'กำลังส่ง', api('adminSendCard', me.token, form.value, liffUrl), fail, () => { card.disabled = false; card.textContent = 'ส่งการ์ดเข้า LINE'; flash('ส่งการ์ดปุ่มแล้ว'); });
     const save2 = el('button', { type: 'button', className: 'soft', textContent: 'สำรองตอนนี้' }); save2.onclick = () => run(save2, 'กำลังสำรอง', api('adminBackup', me.token), fail, data => { drawSettings(data); flash('สำรองข้อมูลแล้ว'); });
     const lists = Object.keys(d.units).map(p => {
       const area = el('textarea', { value: d.units[p].join('\n'), rows: 8 }), err = el('p', { className: 'err' }), ok = el('button', { type: 'button', className: 'main', textContent: 'บันทึกรายชื่อ' }); area.setAttribute('aria-label', 'รายชื่อ สภ. ใน ภ.จว.' + p);
@@ -1551,6 +1553,7 @@
     sheet('ตั้งค่า', [], d.ready ? null : el('p', { className: 'err', textContent: 'ยังไม่ได้เปิดตัวตั้งเวลา ให้เปิดชีตแล้วกดเมนู "1) ติดตั้งระบบ" หนึ่งครั้ง' }),
       el('h3', { textContent: 'เวลาแจ้งเตือน' }), onRow, el('div', { className: 'grid' }, el('div', {}, el('label', { textContent: 'เวลาส่ง (24 ชั่วโมง)' }), el('div', { className: 'time' }, hour, el('span', { textContent: ':' }), minute)), cell('วันที่ในรายงาน', day)), emptyRow, note,
       el('h3', { textContent: 'LINE' }), el('div', { className: 'grid' }, cell('ID ผู้รับ', to), cell('Channel access token', token)), el('div', { className: 'foot' }, test, now),
+      el('h3', { textContent: 'การ์ดปุ่มกรอกรายงาน' }), el('p', { className: 'dim', textContent: 'ส่งให้ทันทีเมื่อมีคนเพิ่มเพื่อน หรือพิมพ์คำว่า "เมนู" ใช้ใน LINE บนคอมพิวเตอร์ได้' }), el('div', { className: 'grid', style: 'grid-template-columns:minmax(0,1fr)' }, cell('ลิงก์ฟอร์มในปุ่ม', form)), el('div', { className: 'foot' }, card),
       el('h3', { textContent: 'ข้อความในรายงาน' }), el('div', { className: 'grid' }, cell('คำขึ้นต้น', greet), cell('ชื่อฝ่ายที่ส่ง', from), cell('ชื่อผลงาน', subject), cell('คำลงท้าย', closing)),
       error, el('div', { className: 'foot' }, save), el('h3', { textContent: 'สำรองข้อมูล' }), el('p', { className: 'dim', textContent: 'สำรองให้เองทุกสัปดาห์ช่วงตีหนึ่งถึงตีห้า เก็บ 12 ชุดล่าสุด ' + (d.backup ? 'ล่าสุดเมื่อ ' + d.backup : 'ยังไม่เคยสำรอง') }), el('div', { className: 'foot' }, save2, d.backupUrl ? el('a', { className: 'soft link', href: d.backupUrl, target: '_blank', rel: 'noopener noreferrer', textContent: 'เปิดไฟล์สำรอง' }) : null), el('h3', { textContent: 'รายชื่อ สภ.' }), ...lists);
     tell();
