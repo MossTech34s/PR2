@@ -1100,7 +1100,12 @@
   // วันนี้ตามปฏิทินไทย ส่วน d.open คือวันของรายงานรอบที่กำลังรับเรื่อง (หลังเวลาส่งจะเป็นวันถัดไป)
   const today = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
   const shown = d => d.open < today() ? d.open : today();
-  const nextNote = d => d.open > today() ? el('p', { className: 'dim', textContent: 'รอบวันนี้ปิดแล้ว เรื่องที่ส่งตั้งแต่ตอนนี้จะอยู่ในรายงานวันที่ ' + Number(d.open.slice(8)) + ' ' + monthName(d.open.slice(0, 7)) }) : null;
+  const imageText = c => c === NEGATIVE ? 'ด้านลบ' : 'ด้านบวก · ' + c;
+  const nextNote = (d, change, draw) => {
+    if (d.open <= today()) return null;
+    const note = el('p', { className: 'dim', textContent: 'เรื่องที่ส่งตั้งแต่ตอนนี้ เป็นเรื่องของวันที่ ' + Number(d.open.slice(8)) + ' ' + monthName(d.open.slice(0, 7)) });
+    return change ? el('div', {}, note, el('button', { type: 'button', className: 'soft', textContent: 'ดูเรื่องของวันที่ ' + Number(today().slice(8)), onclick: () => d.rounds.some(r => r.day === today()) ? change(today()) : draw({ ...d, round: today(), items: [], parts: [] }) })) : note;
+  };
   // ตัวกรองวันที่ เดือน ปี แยกช่อง: เลือกได้ทุกวัน ทุกเดือน และปีล่วงหน้าอีก 4 ปี
   const two2 = n => String(n).padStart(2, '0'), fullDays = at => new Date(at.slice(0, 4), at.slice(5, 7), 0).getDate();
   function when(at, known, all, day, moved, picked) {
@@ -1132,7 +1137,7 @@
   function showList(round) { return load('รายการ', api('adminRound', me.token, round || ''), drawList); }
   function drawList(d) {
     const groups = [...orders(), ''].map(p => [p, d.items.filter(x => p ? x.province === p : !orders().includes(x.province))]).filter(g => g[1].length);
-    sheet('รายการ ' + d.items.length + ' เรื่อง', [roundPick(d, showList, drawList)], finder(''), d.round === d.open ? nextNote(d) : null,
+    sheet('รายการ ' + d.items.length + ' เรื่อง', [roundPick(d, showList, drawList)], finder(''), d.round === d.open ? nextNote(d, showList, drawList) : null,
       ...(groups.length ? groups.flatMap(([p, list]) => [el('h3', { className: 'prov' }, el('span', { textContent: groupName(p) }), num(list.length + ' เรื่อง')), el('ul', { className: 'items' }, ...list.map(x => itemRow(d, x)))]) : [emptyDay(d, showList)]));
   }
   function finder(text) {
@@ -1144,14 +1149,14 @@
   function drawSearch(words, r) {
     sheet(r.total ? 'พบ ' + r.total.toLocaleString() + ' เรื่อง' : 'ไม่พบเรื่องที่ค้นหา', [el('button', { type: 'button', className: 'soft', textContent: 'กลับไปรายการ', onclick: () => showList() })], finder(words),
       r.total > r.items.length ? el('p', { className: 'dim', textContent: 'แสดง ' + r.items.length + ' เรื่องล่าสุด เพิ่มคำค้นเพื่อให้แคบลง' }) : null,
-      el('ul', { className: 'items' }, ...r.items.map(x => el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: x.unit }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: x.category })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })),
+      el('ul', { className: 'items' }, ...r.items.map(x => el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: x.unit }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: imageText(x.category) })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })),
         el('div', { className: 'acts' }, el('button', { type: 'button', className: 'soft', textContent: shortDate(x.round), title: 'เปิดรายการของวันนี้', onclick: () => showList(x.round) }))))));
   }
   const shortDate = v => Number(v.slice(8)) + ' ' + ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'][v.slice(5, 7) - 1] + ' ' + String(Number(v.slice(0, 4)) + 543).slice(2);
   function itemRow(d, x) {
     const edit = el('button', { type: 'button', title: 'แก้ไข', onclick: () => editItem(d, x) }, icon('edit')), bin = el('button', { type: 'button', title: 'ลบ', onclick: () => dropItem(d, x) }, icon('bin'));
     edit.setAttribute('aria-label', 'แก้ไข ' + x.title); bin.setAttribute('aria-label', 'ลบ ' + x.title);
-    return el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: [x.station && x.unit.startsWith('สภ.') ? x.unit.replace(' ภ.จว.' + x.province, '') : x.unit, x.time ? x.time + ' น.' : ''].filter(Boolean).join(' · ') }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: x.category })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })), x.lock ? el('span', { className: 'num', textContent: 'ส่งแล้ว' }) : el('div', { className: 'acts' }, edit, bin));
+    return el('li', {}, el('div', {}, el('b', {}, ...flow(x.title)), el('small', {}, el('span', { className: 'nb', textContent: [x.station && x.unit.startsWith('สภ.') ? x.unit.replace(' ภ.จว.' + x.province, '') : x.unit, x.time ? x.time + ' น.' : ''].filter(Boolean).join(' · ') }), el('br'), el('span', { className: 'nb' + (x.category === NEGATIVE ? ' neg' : ''), textContent: imageText(x.category) })), el('a', { href: safeUrl(x.link), target: '_blank', rel: 'noopener noreferrer', textContent: x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) })), x.lock ? el('span', { className: 'num', textContent: 'ส่งแล้ว' }) : el('div', { className: 'acts' }, edit, bin));
   }
   function run(button, text, promise, fail, done) {
     const old = button.textContent; button.disabled = true; button.textContent = text; fail('');
@@ -1159,7 +1164,7 @@
   }
   function editItem(d, x) {
     dialog('แก้ไขเรื่อง', (fail, close) => {
-      const prov = pick('หน่วยงาน', orders().map(p => [p, groupName(p)]), x.province, () => fill('')), unit = el('select'), cat = pick('ประเภท', CATEGORIES.map(c => [c, c]), x.category, () => {}), title = el('textarea', { maxLength: 300, value: x.title }), link = el('input', { value: x.link, inputMode: 'url' });
+      const prov = pick('หน่วยงาน', orders().map(p => [p, groupName(p)]), x.province, () => fill('')), unit = el('select'), cat = pick('ประเภท', CATEGORIES.map(c => [c, imageText(c)]), x.category, () => {}), title = el('textarea', { maxLength: 300, value: x.title }), link = el('input', { value: x.link, inputMode: 'url' });
       const fill = v => { const page = prov.value === REGION_PAGE; unit.replaceChildren(...(page ? [new Option('ไม่ต้องเลือก', '')] : [new Option('เลือก สภ. หรือหน่วย', ''), ...HQ_UNITS.map(u => new Option(u, u)), ...(UNITS[prov.value] || []).map(u => new Option('สภ.' + u, u))])); unit.value = v; unit.disabled = page; };
       fill(x.station);
       const ok = el('button', { type: 'button', className: 'main', textContent: 'บันทึก' });
@@ -1183,9 +1188,9 @@
   }
   function showReport(round) { return load('รายงานฉบับเต็ม', api('adminRound', me.token, round || ''), drawReport); }
   function drawReport(d) {
-      if (!d.items.length) return sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport)], d.round === d.open ? nextNote(d) : null, emptyDay(d, showReport));
+      if (!d.items.length) return sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport)], d.round === d.open ? nextNote(d, showReport, drawReport) : null, emptyDay(d, showReport));
       const many = d.parts.length > 1, buttons = cls => d.parts.map((text, i) => copyButton(many ? 'คัดลอกข้อความที่ ' + (i + 1) : 'คัดลอกรายงาน', text, cls));
-      sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport), ...(many ? [] : buttons('main top'))], d.round === d.open ? nextNote(d) : null, many ? el('p', { className: 'dim', textContent: 'ข้อความยาวเกินที่ LINE รับได้ จึงแบ่งเป็น ' + d.parts.length + ' ข้อความ' }) : null,
+      sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport), ...(many ? [] : buttons('main top'))], d.round === d.open ? nextNote(d, showReport, drawReport) : null, many ? el('p', { className: 'dim', textContent: 'ข้อความยาวเกินที่ LINE รับได้ จึงแบ่งเป็น ' + d.parts.length + ' ข้อความ' }) : null,
         ...d.parts.flatMap((text, i) => [many ? el('div', { className: 'bar' }, el('h3', { textContent: 'ข้อความที่ ' + (i + 1) }), buttons('main top')[i]) : null, el('div', { className: 'paper' }, ...flow(text))]), el('div', { className: 'dock' }, ...buttons('main')));
   }
 
