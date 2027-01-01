@@ -1191,8 +1191,8 @@
   function showReport(round) { return load('รายงานฉบับเต็ม', api('adminRound', me.token, round || ''), drawReport); }
   function drawReport(d) {
       if (!d.items.length) return sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport)], d.round === d.open ? nextNote(d, showReport, drawReport) : null, emptyDay(d, showReport));
-      const many = d.parts.length > 1, buttons = cls => d.parts.map((text, i) => copyButton(many ? 'คัดลอกข้อความที่ ' + (i + 1) : 'คัดลอกรายงาน', text, cls));
-      sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport), ...(many ? [] : buttons('main top'))], d.round === d.open ? nextNote(d, showReport, drawReport) : null, many ? el('p', { className: 'dim', textContent: 'ข้อความยาวเกินที่ LINE รับได้ จึงแบ่งเป็น ' + d.parts.length + ' ข้อความ' }) : null,
+      const many = d.parts.length > 1, buttons = cls => d.parts.map((text, i) => copyButton(many ? 'คัดลอกข้อความ ' + (i + 1) : 'คัดลอกรายงาน', text, cls));
+      sheet('รายงานฉบับเต็ม', [roundPick(d, showReport, drawReport), ...(many ? [] : buttons('main top'))], d.round === d.open ? nextNote(d, showReport, drawReport) : null, many ? el('p', { className: 'dim', textContent: 'รายงานแบ่งเป็น ' + d.parts.length + ' ข้อความ คัดลอกไปส่งทีละข้อความตามลำดับ' }) : null,
         ...d.parts.flatMap((text, i) => [many ? el('div', { className: 'bar' }, el('h3', { textContent: 'ข้อความที่ ' + (i + 1) }), buttons('main top')[i]) : null, el('div', { className: 'paper' }, ...flow(text))]), el('div', { className: 'dock' }, ...buttons('main')));
   }
 
